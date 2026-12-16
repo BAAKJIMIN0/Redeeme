@@ -14,6 +14,7 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
+      AI_BOT_KEY: ${AI_BOT_KEY:-}
     depends_on:
       db:
         condition: service_healthy
