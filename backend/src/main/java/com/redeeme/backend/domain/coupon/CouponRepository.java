@@ -9,4 +9,5 @@ import org.springframework.stereotype.Repository;
 public interface CouponRepository extends JpaRepository<Coupon, Long> {
     List<Coupon> findAllByOrderByExpiredAtAsc();
     List<Coupon> findByGameIdInOrderByExpiredAtAsc(List<Long> gameIds);
+    boolean existsByGameIdAndCodeIgnoreCase(Long gameId, String code);
 }
