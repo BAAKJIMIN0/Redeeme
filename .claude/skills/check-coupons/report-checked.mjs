@@ -15,6 +15,17 @@ if (!path) {
 if (!dry) requireAiKey();
 
 const verdicts = JSON.parse(readFileSync(path, 'utf8'));
+
+// UNKNOWN은 개별 재검증(SKILL.md 2-1)을 거쳤다는 기록이 있어야 한다. 하나라도 없으면 아무것도 보내지 않는다.
+const notRechecked = verdicts.filter(
+  (v) => v.verdict === 'UNKNOWN' && !(Array.isArray(v.recheck?.queries) && v.recheck.queries.length >= 2)
+);
+if (notRechecked.length > 0) {
+  console.error(`개별 재검증 기록(recheck.queries 2개 이상)이 없는 UNKNOWN ${notRechecked.length}건 — 2-1단계를 먼저 하세요. 아무것도 반영하지 않았습니다.`);
+  notRechecked.forEach((v) => console.error(`  ? #${v.couponId} ${v.korName ?? ''} ${v.code ?? ''}`));
+  process.exit(1);
+}
+
 const coupons = new Map((await getCoupons()).map((c) => [c.id, c]));
 
 const sent = [];

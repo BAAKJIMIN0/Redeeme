@@ -28,10 +28,18 @@ node .claude/skills/check-coupons/list-targets.mjs <scratchpad>/targets.json [�
 ### 2. 쿠폰별 검색
 게임 단위로 나눠 **한 턴에 병렬로** 검색한다. 쿠폰 수가 많으니 이 순서로 효율을 챙긴다.
 1. **게임별 코드 정리 페이지 먼저**: `{korName} 쿠폰 코드 {현재 년월}`, `{engName} codes {Month YYYY}`로 검색한다. 최근 업데이트된 정리 페이지를 WebFetch로 열고 Active/Expired(사용 가능/만료) 목록을 확인한다. 한 페이지로 여러 쿠폰을 한 번에 판정할 수 있다.
-2. **목록에서 못 찾은 쿠폰은 코드로 개별 검색**: `"{code}"`, `{korName} {code}`, `{engName} {code} expired`. 결과가 빈약하면 `extended` 모드로 다시 검색한다.
-3. 공식 공지(공식 사이트·공식 X·공식 카페)에 종료 일시가 있으면 가장 강한 근거다.
+2. 공식 공지(공식 사이트·공식 X·공식 카페)에 종료 일시가 있으면 가장 강한 근거다.
 
 출처는 공식이 아니어도 된다(블로그, 커뮤니티, 정리 사이트 모두 허용). 대신 **판정마다 출처 URL을 남긴다.**
+
+### 2-1. 불확실 쿠폰 개별 재검증 (필수, 건너뛰지 않는다)
+1차(정리 페이지)로 판정하지 못한 쿠폰은 **전부** 코드 단위로 다시 검색한다. 시간이 걸려도 된다. 속도보다 정확도가 우선이다.
+1. 쿠폰마다 **검색어 2개 이상**을 쓴다: `"{code}"`, `{engName} {code}`, `{korName} {code}`, `{engName} {code} expired`.
+   독립적이므로 여러 쿠폰의 검색을 **한 턴에 병렬로** 보낸다.
+2. 결과가 빈약하면(관련 결과 0~1개) 같은 쿠폰을 **`extended` 모드로 한 번 더** 검색한다.
+3. 코드가 언급된 페이지는 검색 요약만 보지 말고 **WebFetch로 열어** 날짜·만료 표시를 직접 확인한다. 공식 채널(공식 X·HoYoLAB 공지·공식 카페)이 보이면 우선 연다.
+4. 재검증 결과로 3단계 기준을 **다시 적용**한다. 기준을 충족하면 EXPIRED/ACTIVE로 확정하고, 그래도 안 되면 UNKNOWN으로 둔다.
+5. 재검증한 쿠폰은 판정 파일에 `recheck`를 남긴다(4단계 참고). **`recheck`가 없는 UNKNOWN이 있으면 스크립트가 실행을 거부한다.**
 
 ### 3. 판정 기준
 - **EXPIRED**: 아래 중 하나에 해당해야 한다.
@@ -55,11 +63,16 @@ node .claude/skills/check-coupons/list-targets.mjs <scratchpad>/targets.json [�
     "expiredAt": "2026-11-10",
     "sourceUrl": "https://..."
   },
-  { "couponId": 52, "code": "ABC123", "korName": "원신", "verdict": "UNKNOWN", "evidence": "검색 결과 없음", "sourceUrl": null }
+  {
+    "couponId": 52, "code": "ABC123", "korName": "원신", "verdict": "UNKNOWN",
+    "evidence": "개별 검색·extended 검색 모두 언급 없음", "sourceUrl": null,
+    "recheck": { "queries": ["\"ABC123\"", "Genshin ABC123", "(extended) Genshin ABC123 expired"], "opened": [] }
+  }
 ]
 ```
 - `verdict`: `EXPIRED` | `ACTIVE` | `UNKNOWN`
 - `EXPIRED`는 `evidence`(한국어 한 줄)와 `sourceUrl`이 필수다. 없으면 스크립트가 반영하지 않는다.
+- `recheck`: 2-1단계를 거친 쿠폰에 넣는다. `queries`(실제로 쓴 검색어 2개 이상, extended는 앞에 `(extended)`), `opened`(WebFetch로 연 URL). **UNKNOWN은 필수**, 재검증으로 확정한 EXPIRED/ACTIVE도 넣는다.
 - `expiredAt`(선택): 출처에 실제 종료일이 있으면 `YYYY-MM-DD`로 넣는다. 없거나 오늘 이후 날짜면 서버가 어제 날짜로 처리한다.
 
 ```bash
@@ -71,7 +84,8 @@ node .claude/skills/check-coupons/report-checked.mjs <scratchpad>/verdicts.json 
 ## 최종 보고 형식
 1. 요약: 점검 N개 → 만료 / 사용 가능 / 불확실 개수, 반영 건수
 2. 만료 반영한 쿠폰 표 (게임 / 코드 / 반영된 만료일 / 근거 / 출처)
-3. 불확실한 쿠폰 표 (게임 / 코드 / 이유). 관리자가 직접 확인할 목록
+3. 불확실한 쿠폰 표 (게임 / 코드 / 이유 / 재검증에 쓴 검색어 수). 관리자가 직접 확인할 목록
+   - 재검증으로 판정이 바뀐 쿠폰 수도 함께 적는다 (예: `불확실 23 → 재검증 후 확정 15, 남은 불확실 8`)
 4. 사용 가능 확인된 쿠폰은 게임별 개수만
 
 ## 주의
