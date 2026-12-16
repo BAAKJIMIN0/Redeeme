@@ -10,11 +10,20 @@ jobs:
     steps:
       - name: Deploy via SSH
         uses: appleboy/ssh-action@v1.0.3
+        env:
+          AI_BOT_KEY: ${{ secrets.AI_BOT_KEY }}
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
+          envs: AI_BOT_KEY
           script: |
             cd ~/redeeme
             git pull
+            # GitHub Secret의 AI_BOT_KEY를 서버 .env에 반영 (Secret이 비어 있으면 기존 값 유지)
+            if [ -n "$AI_BOT_KEY" ]; then
+              touch .env
+              sed -i '/^AI_BOT_KEY=/d' .env
+              printf 'AI_BOT_KEY=%s\n' "$AI_BOT_KEY" >> .env
+            fi
             docker compose up -d --build
