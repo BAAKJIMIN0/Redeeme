@@ -1,6 +1,7 @@
 // 사용법: node submit-reports.mjs <candidates.json> [--dry]
 import { readFileSync } from 'node:fs';
-import { getCoupons, loadHistory, saveHistory, normCode, postAi, requireAiKey, today } from './lib.mjs';
+// history.json은 자동 반영 전(수동 검토 시절) 제보·반려 코드 목록으로 읽기만 한다. 중복 등록은 서버가 막는다.
+import { getCoupons, loadHistory, normCode, postAi, requireAiKey, today } from './lib.mjs';
 
 const file = process.argv[2];
 const dry = process.argv.includes('--dry');
@@ -52,14 +53,12 @@ for (const c of candidates) {
     result.skipped.push(`${c.korName} ${code} (서버: ${r.data.message})`);
   } else if (r.ok) {
     result.sent.push(`#${r.data.couponId} ${c.korName} ${code}${linkMark} (출처: ${c.source ?? '미기재'})`);
-    history.couponReports.push({ gameId: c.gameId, code, date: today(), source: c.source ?? null });
     reported.add(k);
   } else {
     result.failed.push(`${c.korName} ${code} → ${r.status} ${r.text}`);
   }
 }
 
-if (!dry) saveHistory(history);
 
 console.log(`등록 ${result.sent.length}건${dry ? ' (dry run, 실제 전송 안 함)' : ''}`);
 result.sent.forEach((s) => console.log('  +', s));

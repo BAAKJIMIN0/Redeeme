@@ -35,6 +35,7 @@ node .claude/skills/check-coupons/list-targets.mjs <scratchpad>/targets.json [�
 ### 2-1. 불확실 쿠폰 개별 재검증 (필수, 건너뛰지 않는다)
 1차(정리 페이지)로 판정하지 못한 쿠폰은 **전부** 코드 단위로 다시 검색한다. 시간이 걸려도 된다. 속도보다 정확도가 우선이다.
 1. 쿠폰마다 **검색어 2개 이상**을 쓴다: `"{code}"`, `{engName} {code}`, `{korName} {code}`, `{engName} {code} expired`.
+   **검색어 하나에는 코드 하나만 넣는다.** 여러 코드를 한 검색어로 묶으면 각 코드의 결과가 섞여서 판정이 흐려진다. 스크립트가 이를 검사한다.
    독립적이므로 여러 쿠폰의 검색을 **한 턴에 병렬로** 보낸다.
 2. 결과가 빈약하면(관련 결과 0~1개) 같은 쿠폰을 **`extended` 모드로 한 번 더** 검색한다.
 3. 코드가 언급된 페이지는 검색 요약만 보지 말고 **WebFetch로 열어** 날짜·만료 표시를 직접 확인한다. 공식 채널(공식 X·HoYoLAB 공지·공식 카페)이 보이면 우선 연다.
@@ -72,7 +73,7 @@ node .claude/skills/check-coupons/list-targets.mjs <scratchpad>/targets.json [�
 ```
 - `verdict`: `EXPIRED` | `ACTIVE` | `UNKNOWN`
 - `EXPIRED`는 `evidence`(한국어 한 줄)와 `sourceUrl`이 필수다. 없으면 스크립트가 반영하지 않는다.
-- `recheck`: 2-1단계를 거친 쿠폰에 넣는다. `queries`(실제로 쓴 검색어 2개 이상, extended는 앞에 `(extended)`), `opened`(WebFetch로 연 URL). **UNKNOWN은 필수**, 재검증으로 확정한 EXPIRED/ACTIVE도 넣는다.
+- `recheck`: 2-1단계를 거친 쿠폰에 넣는다. `queries`(실제로 쓴 검색어 2개 이상, extended는 앞에 `(extended)`. **그 쿠폰 코드만 들어 있는 검색어가 2개 이상**이어야 한다), `opened`(WebFetch로 연 URL). **UNKNOWN은 필수**, 재검증으로 확정한 EXPIRED/ACTIVE도 넣는다.
 - `expiredAt`(선택): 출처에 실제 종료일이 있으면 `YYYY-MM-DD`로 넣는다. 없거나 오늘 이후 날짜면 서버가 어제 날짜로 처리한다.
 
 ```bash

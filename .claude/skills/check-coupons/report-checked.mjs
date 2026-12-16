@@ -16,12 +16,20 @@ if (!dry) requireAiKey();
 
 const verdicts = JSON.parse(readFileSync(path, 'utf8'));
 
-// UNKNOWN은 개별 재검증(SKILL.md 2-1)을 거쳤다는 기록이 있어야 한다. 하나라도 없으면 아무것도 보내지 않는다.
-const notRechecked = verdicts.filter(
-  (v) => v.verdict === 'UNKNOWN' && !(Array.isArray(v.recheck?.queries) && v.recheck.queries.length >= 2)
-);
+// UNKNOWN은 개별 재검증(SKILL.md 2-1)을 거쳤다는 기록이 있어야 한다.
+// 그 쿠폰 코드만 들어 있는(다른 점검 대상 코드가 섞이지 않은) 검색어가 2개 이상이어야 한다. 하나라도 어기면 아무것도 보내지 않는다.
+const allCodes = [...new Set(verdicts.map((v) => String(v.code ?? '').trim().toLowerCase()).filter(Boolean))];
+const soloQueries = (v) => {
+  const code = String(v.code ?? '').trim().toLowerCase();
+  if (!code || !Array.isArray(v.recheck?.queries)) return 0;
+  return v.recheck.queries.filter((q) => {
+    const s = String(q).toLowerCase();
+    return s.includes(code) && !allCodes.some((other) => other !== code && !code.includes(other) && s.includes(other));
+  }).length;
+};
+const notRechecked = verdicts.filter((v) => v.verdict === 'UNKNOWN' && soloQueries(v) < 2);
 if (notRechecked.length > 0) {
-  console.error(`개별 재검증 기록(recheck.queries 2개 이상)이 없는 UNKNOWN ${notRechecked.length}건 — 2-1단계를 먼저 하세요. 아무것도 반영하지 않았습니다.`);
+  console.error(`단독 재검색 기록(그 코드만 넣은 recheck.queries 2개 이상)이 없는 UNKNOWN ${notRechecked.length}건 — 2-1단계를 먼저 하세요. 아무것도 반영하지 않았습니다.`);
   notRechecked.forEach((v) => console.error(`  ? #${v.couponId} ${v.korName ?? ''} ${v.code ?? ''}`));
   process.exit(1);
 }
