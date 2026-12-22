@@ -11,9 +11,17 @@ description: 매일 00시(KST) 예약 실행용. 새 쿠폰 수집·등록(/coll
 2. `.claude/skills/check-coupons/SKILL.md` 절차를 그대로 따른다 → 만료 반영
    - 1단계에서 방금 등록한 쿠폰도 점검 대상에 들어온다. 등록 직후라 대부분 ACTIVE로 나오는 게 정상이다.
 
+커뮤니티 쿠폰 공지(`community.mjs notices`)는 한 번만 만들어 두 스킬이 같이 쓴다.
+
 **속도보다 정확도가 우선이다.** 두 스킬의 "개별 재검증" 단계(collect-coupons 3-1, check-coupons 2-1)는 시간이 오래 걸려도 건너뛰지 않는다.
 
 인자로 `dry`/`테스트`가 오면 두 단계 모두 `--dry`로 실행한다.
+
+## 끝내기 전 확인 (하나라도 빠지면 그 실행은 실패다)
+- `community.mjs notices`로 오늘 날짜의 `notices.json`을 만들었다
+- `submit-reports.mjs`를 `candidates.json`·`held.json`·`notices.json`으로 실행했고 재검증 검사를 통과했다(등록 0건이어도 실행한다)
+- `report-checked.mjs`를 `verdicts.json`·`notices.json`으로 실행했고 재검증 검사를 통과했다(만료 0건이어도 실행한다)
+- 스크립트가 재검증 부족으로 거부하면 빠진 재검증을 마저 하고 다시 실행한다. 끝내 못 하면 한 줄 요약 맨 앞에 `실패:`를 붙이고 이유를 적는다
 
 ## 시작 전 확인
 - `AI_BOT_KEY` 환경변수가 없으면(dry가 아닐 때) 검색을 시작하지 말고, "AI_BOT_KEY가 설정되지 않아 실행하지 않음"이라고 보고하고 끝낸다.
@@ -24,4 +32,4 @@ description: 매일 00시(KST) 예약 실행용. 새 쿠폰 수집·등록(/coll
 2. 등록한 쿠폰 표 (collect-coupons 보고 형식)
 3. 만료 반영한 쿠폰 표 (check-coupons 보고 형식)
 4. 불확실(UNKNOWN) 쿠폰 표: 관리자가 직접 볼 목록
-5. 실패한 요청이 있으면 상태 코드와 함께 맨 위에 따로 적는다
+5. 실패한 요청이 있으면 상태 코드와 함께 맨 위에 따로 적는다. 커뮤니티가 막혔으면(403/429) 어느 사이트인지도 적는다

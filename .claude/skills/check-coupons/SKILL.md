@@ -29,24 +29,28 @@ node .claude/skills/check-coupons/list-targets.mjs <scratchpad>/targets.json [�
 게임 단위로 나눠 **한 턴에 병렬로** 검색한다. 쿠폰 수가 많으니 이 순서로 효율을 챙긴다.
 1. **게임별 코드 정리 페이지 먼저**: `{korName} 쿠폰 코드 {현재 년월}`, `{engName} codes {Month YYYY}`로 검색한다. 최근 업데이트된 정리 페이지를 WebFetch로 열고 Active/Expired(사용 가능/만료) 목록을 확인한다. 한 페이지로 여러 쿠폰을 한 번에 판정할 수 있다.
 2. 공식 공지(공식 사이트·공식 X·공식 카페)에 종료 일시가 있으면 가장 강한 근거다.
+3. **커뮤니티 쿠폰 공지(필수)**: collect-coupons 2단계의 `notices.json`을 쓴다(같은 실행에서 이미 만들었으면 다시 만들지 않는다. 없으면 `node .claude/skills/collect-coupons/community.mjs notices <scratchpad>/notices.json`). 공지 `body`를 읽고 판정한다.
+   - 공지에 종료 시각이 있고 그 시각이 지났다 → EXPIRED 근거(공지 URL을 `sourceUrl`로).
+   - 공지의 사용 가능 목록에 있고 공지 갱신일(제목·본문의 날짜)이 쿠폰 등록일 이후다 → ACTIVE 근거.
+   - 공지에 없다는 것만으로는 만료로 보지 않는다(공지가 모든 코드를 싣지는 않는다).
 
 출처는 공식이 아니어도 된다(블로그, 커뮤니티, 정리 사이트 모두 허용). 대신 **판정마다 출처 URL을 남긴다.**
 
 ### 2-1. 불확실 쿠폰 개별 재검증 (필수, 건너뛰지 않는다)
 1차(정리 페이지)로 판정하지 못한 쿠폰은 **전부** 코드 단위로 다시 검색한다. 시간이 걸려도 된다. 속도보다 정확도가 우선이다.
-1. 쿠폰마다 **검색어 2개 이상**을 쓴다: `"{code}"`, `{engName} {code}`, `{korName} {code}`, `{engName} {code} expired`.
+1. 쿠폰마다 **검색어 2개 이상**을 쓴다: `"{code}"`, `{engName} {code}`, `{korName} {code}`, `{engName} {code} expired`. 코드에 `!` 같은 기호가 있으면 **철자 그대로** 넣는다(빠지면 단독 검색어로 인정되지 않는다). 다른 사이트를 인용한 글("gachafeed에 따르면")은 원래 출처와 합쳐 1곳으로 센다.
    **검색어 하나에는 코드 하나만 넣는다.** 여러 코드를 한 검색어로 묶으면 각 코드의 결과가 섞여서 판정이 흐려진다. 스크립트가 이를 검사한다.
    독립적이므로 여러 쿠폰의 검색을 **한 턴에 병렬로** 보낸다.
 2. 결과가 빈약하면(관련 결과 0~1개) 같은 쿠폰을 **`extended` 모드로 한 번 더** 검색한다.
 3. 코드가 언급된 페이지는 검색 요약만 보지 말고 **WebFetch로 열어** 날짜·만료 표시를 직접 확인한다. 공식 채널(공식 X·HoYoLAB 공지·공식 카페)이 보이면 우선 연다.
 4. 재검증 결과로 3단계 기준을 **다시 적용**한다. 기준을 충족하면 EXPIRED/ACTIVE로 확정하고, 그래도 안 되면 UNKNOWN으로 둔다.
-5. 재검증한 쿠폰은 판정 파일에 `recheck`를 남긴다(4단계 참고). **`recheck`가 없는 UNKNOWN이 있으면 스크립트가 실행을 거부한다.**
+5. 재검증한 쿠폰은 판정 파일에 `recheck`를 남긴다(4단계 참고). **UNKNOWN에 `recheck`가 없거나 그 코드만 넣은 검색어가 2개 미만이면 스크립트가 실행을 거부한다.**
 
 ### 3. 판정 기준
 - **EXPIRED**: 아래 중 하나에 해당해야 한다.
   - 공식 공지에 종료 일시가 있고 그 시각이 지났다
   - 최근 업데이트된 출처의 만료 목록에 코드가 있고, 다른 출처와 충돌하지 않는다
-  - 사용 횟수 소진·조기 종료를 여러 출처(2곳 이상)가 보고한다
+  - 사용 횟수 소진·조기 종료를 여러 출처(2곳 이상)가 보고한다. 커뮤니티 쿠폰 공지도 출처 1곳으로 친다. 출처는 **쿠폰 등록일(`createdAt`) 이후** 날짜여야 하고, 같은 시기의 다른 출처가 사용 가능이라고 하면 UNKNOWN이다
 - **ACTIVE**: 최근 업데이트된 출처의 사용 가능 목록에 있다.
 - **UNKNOWN**: 정보가 없거나, 출처끼리 엇갈리거나, 출처의 업데이트 날짜가 쿠폰 등록일(`createdAt`)보다 오래됐다.
 
@@ -54,7 +58,7 @@ node .claude/skills/check-coupons/list-targets.mjs <scratchpad>/targets.json [�
 서버 구분에 주의한다. 글로벌에서 만료돼도 사이트 쿠폰의 `server`(예: KR)에서는 살아 있을 수 있다.
 
 ### 4. 판정 파일 작성 → 반영
-스크래치패드에 `verdicts.json`을 작성한다. **점검한 모든 쿠폰**을 넣는다.
+스크래치패드에 `verdicts.json`을 작성한다. **점검한 모든 쿠폰**을 넣는다. 만료로 반영할 것이 없어도 파일을 만들고 스크립트를 **반드시 실행**한다(재검증 검사가 이 스크립트에 있다).
 ```json
 [
   {
@@ -77,8 +81,8 @@ node .claude/skills/check-coupons/list-targets.mjs <scratchpad>/targets.json [�
 - `expiredAt`(선택): 출처에 실제 종료일이 있으면 `YYYY-MM-DD`로 넣는다. 없거나 오늘 이후 날짜면 서버가 어제 날짜로 처리한다.
 
 ```bash
-node .claude/skills/check-coupons/report-checked.mjs <scratchpad>/verdicts.json        # 실제 반영
-node .claude/skills/check-coupons/report-checked.mjs <scratchpad>/verdicts.json --dry  # 테스트
+node .claude/skills/check-coupons/report-checked.mjs <scratchpad>/verdicts.json --notices <scratchpad>/notices.json        # 실제 반영
+node .claude/skills/check-coupons/report-checked.mjs <scratchpad>/verdicts.json --notices <scratchpad>/notices.json --dry  # 테스트
 ```
 `EXPIRED`만 반영한다. 이미 만료 처리된 쿠폰은 서버가 `SKIPPED`로 건너뛴다.
 

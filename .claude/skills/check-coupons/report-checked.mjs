@@ -1,17 +1,19 @@
-// 사용법: node report-checked.mjs <verdicts.json> [--dry]
+// 사용법: node report-checked.mjs <verdicts.json> --notices <notices.json> [--dry]
 // verdicts.json의 verdict가 "EXPIRED"인 쿠폰만 사이트에 만료로 바로 반영한다(/api/ai/coupons/{id}/expire).
 // 서버가 쿠폰의 만료일을 확인된 종료일(없으면 어제)로 바꾸고, 근거는 문제 신고(source=AI)로 남긴다.
 // 이미 만료 처리된 쿠폰은 서버가 SKIPPED로 돌려준다.
 import { readFileSync } from 'node:fs';
-import { getCoupons, postAi, requireAiKey } from '../collect-coupons/lib.mjs';
+import { checkRecheck, getCoupons, postAi, recheckOk, requireAiKey, requireNotices } from '../collect-coupons/lib.mjs';
 
 const args = process.argv.slice(2);
 const dry = args.includes('--dry');
-const path = args.find((a) => !a.startsWith('--'));
+const path = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--notices');
 if (!path) {
-  console.error('사용법: node report-checked.mjs <verdicts.json> [--dry]');
+  console.error('사용법: node report-checked.mjs <verdicts.json> --notices <notices.json> [--dry]');
   process.exit(1);
 }
+const ni = args.indexOf('--notices');
+requireNotices(ni >= 0 ? args[ni + 1] : null);
 if (!dry) requireAiKey();
 
 const verdicts = JSON.parse(readFileSync(path, 'utf8'));
@@ -19,18 +21,11 @@ const verdicts = JSON.parse(readFileSync(path, 'utf8'));
 // UNKNOWN은 개별 재검증(SKILL.md 2-1)을 거쳤다는 기록이 있어야 한다.
 // 그 쿠폰 코드만 들어 있는(다른 점검 대상 코드가 섞이지 않은) 검색어가 2개 이상이어야 한다. 하나라도 어기면 아무것도 보내지 않는다.
 const allCodes = [...new Set(verdicts.map((v) => String(v.code ?? '').trim().toLowerCase()).filter(Boolean))];
-const soloQueries = (v) => {
-  const code = String(v.code ?? '').trim().toLowerCase();
-  if (!code || !Array.isArray(v.recheck?.queries)) return 0;
-  return v.recheck.queries.filter((q) => {
-    const s = String(q).toLowerCase();
-    return s.includes(code) && !allCodes.some((other) => other !== code && !code.includes(other) && s.includes(other));
-  }).length;
-};
-const notRechecked = verdicts.filter((v) => v.verdict === 'UNKNOWN' && soloQueries(v) < 2);
+const rc = (v) => checkRecheck(String(v.code ?? ''), v.recheck?.queries, allCodes);
+const notRechecked = verdicts.filter((v) => v.verdict === 'UNKNOWN' && !(String(v.code ?? '').trim() && recheckOk(rc(v))));
 if (notRechecked.length > 0) {
-  console.error(`단독 재검색 기록(그 코드만 넣은 recheck.queries 2개 이상)이 없는 UNKNOWN ${notRechecked.length}건 — 2-1단계를 먼저 하세요. 아무것도 반영하지 않았습니다.`);
-  notRechecked.forEach((v) => console.error(`  ? #${v.couponId} ${v.korName ?? ''} ${v.code ?? ''}`));
+  console.error(`개별 재검증 기록(그 코드만 넣은 recheck.queries 2개 이상)이 모자란 UNKNOWN ${notRechecked.length}건 — 2-1단계를 먼저 하세요. 아무것도 반영하지 않았습니다.`);
+  notRechecked.forEach((v) => { const r = rc(v); console.error(`  ? #${v.couponId} ${v.korName ?? ''} ${v.code ?? ''} (단독 검색어 ${r.solo}개)`); });
   process.exit(1);
 }
 

@@ -1,12 +1,29 @@
-// 사용법: node submit-reports.mjs <candidates.json> [--dry]
+// 사용법: node submit-reports.mjs <candidates.json> --held <held.json> --notices <notices.json> [--dry]
+// held.json: 보류한 후보와 개별 재검증 기록(SKILL.md 3-1). 보류가 없으면 []. 기록이 모자라면 아무것도 등록하지 않는다.
 import { readFileSync } from 'node:fs';
 // history.json은 자동 반영 전(수동 검토 시절) 제보·반려 코드 목록으로 읽기만 한다. 중복 등록은 서버가 막는다.
-import { getCoupons, loadHistory, normCode, postAi, requireAiKey, today } from './lib.mjs';
+import { checkRecheck, getCoupons, loadHistory, normCode, postAi, recheckOk, requireAiKey, requireNotices, today } from './lib.mjs';
 
-const file = process.argv[2];
-const dry = process.argv.includes('--dry');
-if (!file) {
-  console.error('사용법: node submit-reports.mjs <candidates.json> [--dry]');
+const args = process.argv.slice(2);
+const dry = args.includes('--dry');
+const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
+const heldFile = opt('--held');
+const file = args.find((a, i) => !a.startsWith('--') && !['--held', '--notices'].includes(args[i - 1]));
+if (!file || !heldFile) {
+  console.error('사용법: node submit-reports.mjs <candidates.json> --held <held.json> --notices <notices.json> [--dry]\n  held.json은 필수다(보류 후보가 없으면 []).');
+  process.exit(1);
+}
+requireNotices(opt('--notices'));
+
+// 보류 후보는 전부 개별 재검증(그 코드만 넣은 검색어 2개 이상)을 거쳐야 한다.
+const held = JSON.parse(readFileSync(heldFile, 'utf8'));
+if (!Array.isArray(held)) { console.error('held.json은 배열이어야 합니다.'); process.exit(1); }
+const heldCodes = [...new Set(held.map((h) => normCode(h.code ?? '')).filter(Boolean))];
+const notRechecked = held.filter((h) => !recheckOk(checkRecheck(h.code ?? '', h.recheck?.queries, heldCodes)));
+if (notRechecked.length > 0) {
+  console.error(`개별 재검증 기록이 모자란 보류 후보 ${notRechecked.length}건 — 3-1단계를 먼저 하세요. 아무것도 등록하지 않았습니다.`);
+  console.error('  (후보마다 그 코드만 넣은 recheck.queries 2개 이상)');
+  notRechecked.forEach((h) => { const r = checkRecheck(h.code ?? '', h.recheck?.queries, heldCodes); console.error(`  ? ${h.korName ?? ''} ${h.code ?? ''} (단독 검색어 ${r.solo}개)`); });
   process.exit(1);
 }
 if (!dry) requireAiKey();
@@ -60,6 +77,7 @@ for (const c of candidates) {
 }
 
 
+console.log(`보류 후보 ${held.length}건 재검증 기록 확인됨`);
 console.log(`등록 ${result.sent.length}건${dry ? ' (dry run, 실제 전송 안 함)' : ''}`);
 result.sent.forEach((s) => console.log('  +', s));
 console.log(`건너뜀 ${result.skipped.length}건`);

@@ -43,3 +43,28 @@ export const postAi = async (path, body) => {
   if (!res.ok) return { ok: false, status: res.status, text: (await res.text()).slice(0, 200) };
   return { ok: true, status: res.status, data: await res.json() }; // { status: CREATED|EXPIRED|SKIPPED, couponId, message }
 };
+
+// 개별 재검증 기록 검사. queries 중 그 코드만 들어 있는(다른 코드가 섞이지 않은) 검색어 수를 센다.
+// community(커뮤니티 코드 검색 사용 여부)는 보고용이며 필수는 아니다.
+export const COMMUNITY_PREFIX = '(커뮤니티';
+export const checkRecheck = (code, queries, allCodes) => {
+  const c = normCode(code);
+  const qs = Array.isArray(queries) ? queries.map((q) => String(q)) : [];
+  const solo = qs.filter((q) => {
+    const s = q.toLowerCase();
+    return s.includes(c) && !allCodes.some((other) => other !== c && !c.includes(other) && s.includes(other));
+  });
+  return { solo: solo.length, community: solo.some((q) => q.startsWith(COMMUNITY_PREFIX)) };
+};
+export const recheckOk = (r) => r.solo >= 2;
+
+// 커뮤니티 쿠폰 공지(community.mjs notices) 결과 파일이 오늘(KST) 만든 것인지 확인한다. 아니면 멈춘다.
+export const requireNotices = (path) => {
+  let n;
+  try { n = JSON.parse(readFileSync(path, 'utf8')); } catch { n = null; }
+  if (!n || n.generatedAt !== today() || !Array.isArray(n.games)) {
+    console.error(`오늘 만든 커뮤니티 공지 파일이 없습니다(--notices ${path ?? '(없음)'}). 먼저 실행하세요: node .claude/skills/collect-coupons/community.mjs notices <scratchpad>/notices.json  — 아무것도 보내지 않았습니다.`);
+    process.exit(1);
+  }
+  return n;
+};

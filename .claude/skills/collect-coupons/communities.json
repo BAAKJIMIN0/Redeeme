@@ -1,0 +1,15 @@
+{
+  "_설명": "gameId(redeeme.cc /api/games의 id)별 한국 커뮤니티. dc = 디시인사이드 마이너 갤러리 id(gall.dcinside.com/mgallery/board/lists/?id=...), arca = 아카라이브 채널(arca.live/b/...), keywords = 검색어. 새 게임을 추가하면 여기도 추가한다.",
+  "games": {
+    "5":  { "korName": "원신",               "dc": "onshinproject",       "arca": "genshin",             "keywords": ["리딤", "쿠폰"] },
+    "6":  { "korName": "붕괴: 스타레일",     "dc": "staraiload",          "arca": "hkstarrail",          "keywords": ["리딤", "쿠폰"] },
+    "7":  { "korName": "젠레스 존 제로",     "dc": "zenless_zone_zero",   "arca": "zenlesszonezero",     "keywords": ["리딤", "쿠폰"] },
+    "3":  { "korName": "명조: 워더링 웨이브", "dc": "wutheringwaves",      "arca": "wutheringwaves",      "keywords": ["쿠폰", "리딤"] },
+    "2":  { "korName": "승리의 여신: 니케",  "dc": "gov",                 "arca": "nikke",               "keywords": ["쿠폰", "리딤"] },
+    "1":  { "korName": "블루 아카이브",      "dc": "projectmx",           "arca": "bluearchive",         "keywords": ["쿠폰"] },
+    "4":  { "korName": "명일방주: 엔드필드", "dc": "endfield",            "arca": "arknightsendfield",   "keywords": ["리딤", "쿠폰"] },
+    "8":  { "korName": "리버스: 1999",       "dc": "reverse1999",         "arca": "reverse1999",         "keywords": ["쿠폰", "리딤"] },
+    "9":  { "korName": "이터널 리턴",        "dc": "bser",                "arca": "bser",                "keywords": ["쿠폰"] },
+    "10": { "korName": "이환",               "dc": "nevernesstoeverness", "arca": "nevernesstoeverness", "keywords": ["쿠폰", "리딤"] }
+  }
+}
