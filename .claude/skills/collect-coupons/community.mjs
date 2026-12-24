@@ -158,14 +158,16 @@ const NOTICE_LIST = { dc: dcNotices, arca: arcaNotices };
 
 async function notices(outPath, names) {
   const { games, onSite } = await loadSite();
-  const result = { generatedAt: today(), games: [], noNotice: [], missingConfig: [], blocked, errors };
+  const result = { generatedAt: today(), games: [], noNotice: [], unread: [], missingConfig: [], blocked, errors };
   for (const g of games) {
     if (!match(g, names)) continue;
+    const unread = []; // 차단·오류로 다 읽지 못한 사이트
     const cfg = CONFIG[String(g.id)];
     if (!cfg) { result.missingConfig.push(g.korName); continue; }
     const found = [];
     for (const site of Object.values(SITES)) {
       if (!cfg[site.key]) continue;
+      const errorsBefore = errors.length;
       const list = (await NOTICE_LIST[site.key](cfg[site.key])).filter((n) => NOTICE_TITLE.test(n.title) && !NOTICE_SKIP.test(n.title));
       for (const n of list.slice(0, MAX_NOTICES)) {
         const b = await site.body(n.url);
@@ -177,9 +179,12 @@ async function notices(outPath, names) {
           codes: codes.map((code) => ({ code, onSite: onSite.get(g.id)?.has(normCode(code)) ?? false })),
         });
       }
+      if (blocked[site.key] || errors.length > errorsBefore) unread.push(site.key);
     }
-    if (!found.length) result.noNotice.push(g.korName);
-    result.games.push({ gameId: g.id, korName: g.korName, servers: g.servers, notices: found });
+    // '공지 없음'은 모든 사이트를 실제로 읽었을 때만이다. 못 읽었으면 unread로 따로 적는다.
+    if (unread.length) result.unread.push({ korName: g.korName, sites: unread });
+    else if (!found.length) result.noNotice.push(g.korName);
+    result.games.push({ gameId: g.id, korName: g.korName, servers: g.servers, unread, notices: found });
   }
   writeFileSync(outPath, JSON.stringify(result, null, 2));
   console.log(`커뮤니티 쿠폰 공지 → ${outPath}`);
@@ -187,6 +192,7 @@ async function notices(outPath, names) {
     const fresh = n.codes.filter((c) => !c.onSite).map((c) => c.code);
     console.log(`- ${g.korName} [${n.site}] ${n.title}${n.written ? ` (처음 작성 ${n.written})` : ''}: 코드처럼 보이는 문자열 ${n.codes.length}개` + (fresh.length ? `, 사이트에 없음 ${fresh.join(' ')}` : ''));
   }
+  if (result.unread.length) console.log(`! 읽지 못한 게임(차단·오류, 공지가 없는 것이 아님): ${result.unread.map((u) => `${u.korName}(${u.sites.join('+')})`).join(', ')}`);
   if (result.noNotice.length) console.log(`! 쿠폰 공지가 없는 게임: ${result.noNotice.join(', ')} — 웹 검색으로 확인(필요하면 scan)`);
   if (result.missingConfig.length) console.log(`! communities.json에 없는 게임: ${result.missingConfig.join(', ')}`);
   for (const [s, b] of Object.entries(blocked)) if (b) console.log(`! ${s} 차단됨(403/429) — 이번 실행에서는 건너뜀`);

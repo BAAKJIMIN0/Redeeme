@@ -1,19 +1,21 @@
-// 사용법: node submit-reports.mjs <candidates.json> --held <held.json> --notices <notices.json> [--dry]
+// 사용법: node submit-reports.mjs <candidates.json> --held <held.json> --notices <notices.json> --sources <sources.json> [--dry]
+// sources.json에서 '검토 필요'로 나온 코드는 candidates나 held 중 한 곳에 반드시 있어야 한다(조용히 빠뜨리는 것을 막는다).
 // held.json: 보류한 후보와 개별 재검증 기록(SKILL.md 3-1). 보류가 없으면 []. 기록이 모자라면 아무것도 등록하지 않는다.
 import { readFileSync } from 'node:fs';
 // history.json은 자동 반영 전(수동 검토 시절) 제보·반려 코드 목록으로 읽기만 한다. 중복 등록은 서버가 막는다.
-import { checkRecheck, getCoupons, loadHistory, normCode, postAi, recheckOk, requireAiKey, requireNotices, today } from './lib.mjs';
+import { checkRecheck, getCoupons, loadHistory, normCode, postAi, recheckOk, requireAiKey, requireNotices, requireSources, today } from './lib.mjs';
 
 const args = process.argv.slice(2);
 const dry = args.includes('--dry');
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
 const heldFile = opt('--held');
-const file = args.find((a, i) => !a.startsWith('--') && !['--held', '--notices'].includes(args[i - 1]));
+const file = args.find((a, i) => !a.startsWith('--') && !['--held', '--notices', '--sources'].includes(args[i - 1]));
 if (!file || !heldFile) {
-  console.error('사용법: node submit-reports.mjs <candidates.json> --held <held.json> --notices <notices.json> [--dry]\n  held.json은 필수다(보류 후보가 없으면 []).');
+  console.error('사용법: node submit-reports.mjs <candidates.json> --held <held.json> --notices <notices.json> --sources <sources.json> [--dry]\n  held.json은 필수다(보류 후보가 없으면 []).');
   process.exit(1);
 }
 requireNotices(opt('--notices'));
+const sources = requireSources(opt('--sources'));
 
 // 보류 후보는 전부 개별 재검증(그 코드만 넣은 검색어 2개 이상)을 거쳐야 한다.
 const held = JSON.parse(readFileSync(heldFile, 'utf8'));
@@ -26,6 +28,17 @@ if (notRechecked.length > 0) {
   notRechecked.forEach((h) => { const r = checkRecheck(h.code ?? '', h.recheck?.queries, heldCodes); console.error(`  ? ${h.korName ?? ''} ${h.code ?? ''} (단독 검색어 ${r.solo}개)`); });
   process.exit(1);
 }
+const candidates = JSON.parse(readFileSync(file, 'utf8'));
+const key = (gameId, code) => `${gameId}:${normCode(code)}`;
+const handled = new Set([...candidates, ...held].map((x) => key(x.gameId, x.code ?? '')));
+const missed = sources.games.flatMap((g) => g.newCodes.filter((n) => n.mustReview && !handled.has(key(g.gameId, n.code))).map((n) => `${g.korName} ${n.code} (${n.activeFresh.join('+')})`));
+if (missed.length > 0) {
+  console.error(`고정 출처에 있는데 판단하지 않은 새 코드 ${missed.length}건 — 등록(candidates)하거나 보류(held)에 이유를 남기세요. 아무것도 등록하지 않았습니다.`);
+  missed.forEach((m) => console.error('  ?', m));
+  process.exit(1);
+}
+// 최근 갱신된 고정 출처가 만료라고 하는 코드는 등록하지 않는다.
+const saysExpired = new Map(sources.games.flatMap((g) => g.newCodes.filter((n) => n.expiredFresh.length).map((n) => [key(g.gameId, n.code), n.expiredFresh.join('+')])));
 if (!dry) requireAiKey();
 
 // 웹에서 바로 리딤할 수 있는 게임: gameId → 코드가 채워진 리딤 페이지 URL (사이트 기존 쿠폰의 quickUrl 형식과 동일)
@@ -35,11 +48,9 @@ const QUICK_URL = {
   7: (code) => `https://zenless.hoyoverse.com/redemption?code=${encodeURIComponent(code)}`, // 젠레스 존 제로
 };
 
-const candidates = JSON.parse(readFileSync(file, 'utf8'));
 const coupons = await getCoupons();
 const history = loadHistory();
 
-const key = (gameId, code) => `${gameId}:${normCode(code)}`;
 const onSite = new Set(coupons.map((c) => key(c.gameId, c.code)));
 const reported = new Set(history.couponReports.map((r) => key(r.gameId, r.code)));
 
@@ -49,6 +60,7 @@ for (const c of candidates) {
   const code = String(c.code).trim();
   const k = key(c.gameId, code);
   if (onSite.has(k)) { result.skipped.push(`${c.korName} ${code} (사이트에 이미 등록됨)`); continue; }
+  if (saysExpired.has(k)) { result.skipped.push(`${c.korName} ${code} (최근 출처가 만료로 표시: ${saysExpired.get(k)})`); continue; }
   if (reported.has(k)) { result.skipped.push(`${c.korName} ${code} (이전에 제보함)`); continue; }
   if (c.expiredAt && c.expiredAt < today()) { result.skipped.push(`${c.korName} ${code} (이미 만료: ${c.expiredAt})`); continue; }
 

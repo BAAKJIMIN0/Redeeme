@@ -27,7 +27,8 @@ node .claude/skills/check-coupons/list-targets.mjs <scratchpad>/targets.json [�
 
 ### 2. 쿠폰별 검색
 게임 단위로 나눠 **한 턴에 병렬로** 검색한다. 쿠폰 수가 많으니 이 순서로 효율을 챙긴다.
-1. **게임별 코드 정리 페이지 먼저**: `{korName} 쿠폰 코드 {현재 년월}`, `{engName} codes {Month YYYY}`로 검색한다. 최근 업데이트된 정리 페이지를 WebFetch로 열고 Active/Expired(사용 가능/만료) 목록을 확인한다. 한 페이지로 여러 쿠폰을 한 번에 판정할 수 있다.
+0. **고정 출처(필수)**: collect-coupons 2단계의 `sources.json`을 쓴다(없으면 `node .claude/skills/collect-coupons/sources.mjs <scratchpad>/sources.json`). `registered`에 등록 쿠폰마다 사용 가능/만료로 올린 출처가 있다. `activeFresh`만 있으면 ACTIVE 근거, `expiredFresh`가 있으면 해당 페이지를 열어 확인하고 3단계 기준으로 판정한다. 둘 다 있으면 엇갈림이다. 출처의 `updated`가 쿠폰의 `createdAt`보다 이르면 근거로 쓰지 않는다.
+1. **게임별 코드 정리 페이지**(고정 출처로 판정하지 못한 게임): `{korName} 쿠폰 코드 {현재 년월}`, `{engName} codes {Month YYYY}`로 검색한다. 최근 업데이트된 정리 페이지를 WebFetch로 열고 Active/Expired(사용 가능/만료) 목록을 확인한다. 한 페이지로 여러 쿠폰을 한 번에 판정할 수 있다.
 2. 공식 공지(공식 사이트·공식 X·공식 카페)에 종료 일시가 있으면 가장 강한 근거다.
 3. **커뮤니티 쿠폰 공지(필수)**: collect-coupons 2단계의 `notices.json`을 쓴다(같은 실행에서 이미 만들었으면 다시 만들지 않는다. 없으면 `node .claude/skills/collect-coupons/community.mjs notices <scratchpad>/notices.json`). 공지 `body`를 읽고 판정한다.
    - 공지에 종료 시각이 있고 그 시각이 지났다 → EXPIRED 근거(공지 URL을 `sourceUrl`로).
@@ -84,6 +85,7 @@ node .claude/skills/check-coupons/list-targets.mjs <scratchpad>/targets.json [�
 node .claude/skills/check-coupons/report-checked.mjs <scratchpad>/verdicts.json --notices <scratchpad>/notices.json        # 실제 반영
 node .claude/skills/check-coupons/report-checked.mjs <scratchpad>/verdicts.json --notices <scratchpad>/notices.json --dry  # 테스트
 ```
+**점검 대상이 하나라도 판정에서 빠지면 스크립트가 거부한다.** 게임 이름을 받아 일부만 점검할 때만 `--partial`을 붙인다.
 `EXPIRED`만 반영한다. 이미 만료 처리된 쿠폰은 서버가 `SKIPPED`로 건너뛴다.
 
 ## 최종 보고 형식

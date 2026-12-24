@@ -1,9 +1,10 @@
-// 사용법: node report-checked.mjs <verdicts.json> --notices <notices.json> [--dry]
+// 사용법: node report-checked.mjs <verdicts.json> --notices <notices.json> [--partial] [--dry]
+// 점검 대상(마감일이 안 지난 쿠폰)이 하나라도 빠지면 거부한다. 일부 게임만 점검할 때만 --partial을 붙인다.
 // verdicts.json의 verdict가 "EXPIRED"인 쿠폰만 사이트에 만료로 바로 반영한다(/api/ai/coupons/{id}/expire).
 // 서버가 쿠폰의 만료일을 확인된 종료일(없으면 어제)로 바꾸고, 근거는 문제 신고(source=AI)로 남긴다.
 // 이미 만료 처리된 쿠폰은 서버가 SKIPPED로 돌려준다.
 import { readFileSync } from 'node:fs';
-import { checkRecheck, getCoupons, postAi, recheckOk, requireAiKey, requireNotices } from '../collect-coupons/lib.mjs';
+import { checkRecheck, getCoupons, postAi, recheckOk, requireAiKey, requireNotices, today } from '../collect-coupons/lib.mjs';
 
 const args = process.argv.slice(2);
 const dry = args.includes('--dry');
@@ -30,6 +31,16 @@ if (notRechecked.length > 0) {
 }
 
 const coupons = new Map((await getCoupons()).map((c) => [c.id, c]));
+
+// 중간에 멈춘 점검이 끝난 것처럼 보이지 않게, 판정이 빠진 쿠폰이 있으면 아무것도 보내지 않는다.
+const judged = new Set(verdicts.filter((v) => ['EXPIRED', 'ACTIVE', 'UNKNOWN'].includes(v.verdict)).map((v) => v.couponId));
+const unjudged = [...coupons.values()].filter((c) => !(c.expiredAt && c.expiredAt.slice(0, 10) < today()) && !judged.has(c.id));
+if (unjudged.length > 0 && !args.includes('--partial')) {
+  console.error(`판정이 빠진 쿠폰 ${unjudged.length}건 — 마저 점검하세요. 아무것도 반영하지 않았습니다.`);
+  unjudged.forEach((c) => console.error(`  ? #${c.id} ${c.korName} ${c.code.trim()}`));
+  await new Promise((r) => setTimeout(r, 200)); // Windows Node가 fetch 직후 종료할 때 내는 오류 방지
+  process.exit(1);
+}
 
 const sent = [];
 const skipped = [];

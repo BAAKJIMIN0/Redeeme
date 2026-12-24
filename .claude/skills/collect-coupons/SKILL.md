@@ -28,7 +28,22 @@ curl -s https://redeeme.cc/api/coupons  # 등록된 쿠폰 (중복 제외·보�
   (예: 니케 `쥬얼`, `모듈 하이 부스트` / 젠레스 `폴리크롬`, `데니`). 등록할 때 이 표기를 그대로 쓴다.
 - `history.json`(이 폴더)은 자동 반영 전(수동 검토 시절)에 제보·반려된 코드 목록이다. 여기 있는 코드는 검색 결과에서 미리 빼둔다. 이 파일은 읽기 전용이다(스크립트도 더 이상 기록하지 않는다).
 
-### 2. 커뮤니티 쿠폰 공지 확인 (필수)
+### 2. 고정 출처 읽기 (필수, 가장 먼저)
+```bash
+node .claude/skills/collect-coupons/sources.mjs <scratchpad>/sources.json
+```
+`sources.json`(이 폴더)에 적힌 게임별 공식 채널·코드 사이트를 전부 읽어, 코드마다 사용 가능 목록에 올린 출처와 만료 목록에 올린 출처를 모은다. 약 10초 걸린다.
+- `newCodes`: 사이트에 없는 코드. `activeFresh`/`expiredFresh`는 최근 14일 안에 갱신된 출처, `activeOld`/`expiredOld`는 오래됐거나 갱신일을 모르는 출처다.
+- **`mustReview: true`인 코드는 전부 등록하거나 `held.json`에 이유를 남긴다.** 하나라도 빠지면 등록 스크립트가 거부한다. 코드가 아닌 단어가 섞였으면 보류 이유에 그렇게 적는다(재검증 검색은 똑같이 한다).
+- `expiredFresh`가 있는 코드는 등록하지 않는다(스크립트도 건너뛴다).
+- `activeFresh`의 사이트는 각각 출처 1곳으로 센다. 단, 3단계 기준(리딤 코드 여부, 서버, 작동 안 함 보고)은 그대로 적용한다. `official: true`는 공식 채널에 있다는 뜻이다.
+- `gachafeed(인용)`은 다른 코드 트래커를 옮긴 것이라 **출처 수로 세지 않는다**. `gachafeed`가 공식 X·디스코드·포럼을 근거로 든 코드는 `official: true`가 되고 공식 채널 1곳으로 친다.
+- gachafeed의 "안 된다는 익명 신고"는 이미 받은 사람도 누를 수 있어서, 그것만으로 3단계의 "작동하지 않는다는 보고"로 보지 않는다. 공식 근거가 없는 코드라면 보류 이유가 된다.
+- 보상·종료 시각은 `sources[].activeText`에서 읽는다. 이터널 리턴은 공식 공지 본문에서 코드를 뽑은 것이라 공식 출처 1곳으로 친다(기간이 지났는지는 본문으로 확인한다).
+- `failed`의 페이지는 **WebFetch로 직접 열어** 확인한다. 그래도 안 되면 최종 보고에 적는다.
+- 자동 추출은 한글 코드와 소문자 코드를 놓친다. 리버스: 1999, 이터널 리턴처럼 한국 서버 코드가 따로 있는 게임은 2-2단계 웹 검색도 꼼꼼히 한다.
+
+### 2-1. 커뮤니티 쿠폰 공지 확인 (필수)
 디시인사이드 갤러리·아카라이브 채널의 **쿠폰/리딤코드 공지**는 관리진이 갱신하는 목록이라 신뢰도가 높고, 정리 사이트보다 빠른 경우가 많다. 공지만 읽으므로 요청과 토큰도 적다.
 ```bash
 node .claude/skills/collect-coupons/community.mjs notices <scratchpad>/notices.json [게임이름...]
@@ -40,12 +55,16 @@ node .claude/skills/collect-coupons/community.mjs notices <scratchpad>/notices.j
   - 공지에 적힌 종료 시각(예: `12/14 01:00까지`)이 지났으면 그 코드는 만료다. 등록하지 않는다.
   - 서버 구분을 본다(예: `한/글/일/중`이 섞인 목록). 사이트가 지원하는 서버(게임의 `servers`)의 코드만 후보로 삼는다.
   - 공지는 출처 1곳으로 센다. **공지 + 다른 독립 출처 1곳**(웹 정리 사이트 등)이면 3-1단계의 "독립 출처 2곳"을 채운다. 보상은 공지에 없어도 된다(아래 4단계 참고).
+- `unread`에 나온 게임은 차단·오류로 **못 읽은 것**이다. "공지 없음"이라고 보고하지 않는다. 디시·아카라이브는 막히는 날이 많으니 고정 출처와 웹 검색으로 판단하고 넘어간다(차단을 우회하지 않는다).
 - `noNotice`에 나온 게임(쿠폰 공지가 없는 갤러리)은 웹 검색으로 확인한다. 그래도 정보가 없을 때만 `community.mjs scan <out.json> <게임이름>`(최근 14일 글 검색)을 쓴다. scan 결과에는 개인 1회용 코드("○○ 쓸 사람", 나눔, 배급, 추첨, 포카·굿즈 동봉, PC방 쿠폰, 친구 초대)와 장난 글이 많으니 `personalHints`를 보고 거른다.
 - 공개 페이지만 읽고 요청 간격을 둔다(아카라이브는 빠르게 보내면 429/403으로 막는다). **이 스크립트 말고 커뮤니티에 직접 연속 요청을 보내지 않는다.** 막힌 사이트는 최종 보고에 적는다.
 
-### 2-1. 게임별 웹 검색
+### 2-2. 게임별 웹 검색
 - 모든 활성 게임에 대해 검색한다. 독립적이므로 **한 턴에 병렬로** 보낸다.
-- 한국어 검색어 우선(`{게임 한국어명} 쿠폰 코드 {현재 년월}`, `리딤코드`). 결과가 빈약하면 영어(`{engName} codes {Month YYYY}`)와 `extended` 모드로 재검색.
+- **모든 활성 게임을 게임마다 1번씩 `extended`로 검색한다(건너뛰지 않는다)**: `{korName} 쿠폰 {현재 년월} 공식 X 쿠폰 코드`. standard 검색은 공식 X 게시물과 커뮤니티 모음글을 거의 못 찾는다(이터널 리턴 공식 쿠폰 4개를 그래서 놓쳤다). 공식 X에 적힌 종료 시각은 만료 근거로도 쓴다.
+- **쿠폰은 콜라보·개발 일지·기념 공지의 본문에 묻혀 있는 경우가 많다.** 검색에 공식 공지·이벤트 글이 나오면 제목에 쿠폰이라는 말이 없어도 WebFetch로 열어 "쿠폰 번호/쿠폰 코드"를 찾는다.
+- `sources.json`의 `weak`에 나온 게임(최신 고정 출처가 없음)은 `{korName} 공식 공지 쿠폰`으로 `extended` 검색을 한 번 더 한다.
+- 한국어 검색어 우선(`{게임 한국어명} 쿠폰 코드 {현재 년월}`, `리딤코드`). 결과가 빈약하면 영어(`{engName} codes {Month YYYY}`)로 재검색.
 - 공식 사이트가 아니어도 된다(블로그, 커뮤니티, 게임 뉴스, 정리 사이트 모두 허용). 웹 검색에서도 `site:gall.dcinside.com {korName} 리딤`, `site:arca.live {korName} 리딤`처럼 커뮤니티를 넣어 본다. 대신 출처 URL을 반드시 남긴다.
 - 검색 요약만 믿지 말고 가능한 출처 페이지를 열어(WebFetch) 코드·보상·만료일을 확인한다.
 
@@ -53,7 +72,8 @@ node .claude/skills/collect-coupons/community.mjs notices <scratchpad>/notices.j
 제외: 사이트에 이미 있는 코드 / history.json에 있는 코드 / 마감일이 지난 코드 / 사이트가 지원하지 않는 서버 전용 코드(게임의 `servers` 참고) / **코드 철자가 출처끼리 엇갈려 확신할 수 없는 코드**. 보상이 엇갈리거나 없는 것은 제외 이유가 아니다.
 
 **리딤 코드가 아닌 것은 절대 등록하지 않는다.** 정리 사이트가 코드 목록에 섞어 올리는 경우가 많다.
-- 해시태그·SNS 인용/리포스트·댓글·설문·출석·사전예약·웹 이벤트 참여로 받는 보상 (예: `#TsaritsasCallToArms` 인용 이벤트)
+- 해시태그·SNS 인용/리포스트·댓글·설문·출석·사전예약·웹 이벤트 참여로 받는 보상 (참여해야만 받는 것)
+  - 단, 해시태그와 같은 문자열이 **리딤 코드로도 쓰이는 경우**가 있다(예: 원신 `TSARITSASCALLTOARMS`는 해시태그 이벤트와 별개로 공식 코드다). 이름만 보고 빼지 말고, 코드 입력으로 받는다고 적은 출처가 있는지로 판단한다
 - 참여자에게 따로 지급되는 개인 코드, 계정 연동·구독 보상, 상점 패키지
 - 출처에 "코드 문자열이 없다"거나 "이벤트 참여 시 지급"이라고 적혀 있으면 리딤 코드가 아니다
 - 판단 기준: **누구나 게임 내 쿠폰 입력창(또는 공식 리딤 페이지)에 그 문자열을 그대로 넣어 받는 보상**만 등록한다
@@ -108,8 +128,8 @@ node .claude/skills/collect-coupons/community.mjs notices <scratchpad>/notices.j
   - 그 외 게임은 **공식 웹 리딤 페이지가 실제로 있다고 확인된 경우에만** URL을 넣는다. 추측으로 만든 URL은 넣지 않는다.
 
 ```bash
-node .claude/skills/collect-coupons/submit-reports.mjs <scratchpad>/candidates.json --held <scratchpad>/held.json --notices <scratchpad>/notices.json        # 실제 등록
-node .claude/skills/collect-coupons/submit-reports.mjs <scratchpad>/candidates.json --held <scratchpad>/held.json --notices <scratchpad>/notices.json --dry  # 테스트
+node .claude/skills/collect-coupons/submit-reports.mjs <scratchpad>/candidates.json --held <scratchpad>/held.json --notices <scratchpad>/notices.json --sources <scratchpad>/sources.json        # 실제 등록
+node .claude/skills/collect-coupons/submit-reports.mjs <scratchpad>/candidates.json --held <scratchpad>/held.json --notices <scratchpad>/notices.json --sources <scratchpad>/sources.json --dry  # 테스트
 ```
 스크립트가 사이트 등록 쿠폰·history.json과 한 번 더 대조한다. 서버도 같은 게임에 같은 코드가 있거나 마감일이 지났으면 `SKIPPED`로 건너뛴다. 중복 등록은 서버가 막으므로 history.json에는 기록하지 않는다(저장소 파일이 바뀌지 않는다).
 
@@ -117,7 +137,7 @@ node .claude/skills/collect-coupons/submit-reports.mjs <scratchpad>/candidates.j
 1. 등록한 쿠폰 표 (게임 / 코드 / 만료 / 바로 등록 링크 유무 / 출처)
 2. 등록 후 다시 볼 만한 점 (출처 하나뿐, 수량이 출처마다 다름 등)
 3. 등록하지 않은 것과 이유 (게임별). 재검증한 후보는 쓴 검색어 수와 부족했던 점(출처 수·철자 불일치 등)을 함께 적는다
-4. 커뮤니티 공지 상태: 게임별로 읽은 공지와 그 갱신일, 공지가 없는 게임, 막힌 사이트(403/429)
+4. 출처 상태: 읽지 못한 고정 출처(`failed`)와 읽지 못한 커뮤니티(`unread`), 실제로 공지가 없는 게임(`noNotice`)을 **구분해서** 적는다
 
 ## 주의
 - 관리자 API(`/api/admin/**`)는 호출하지 않는다. 쓰기 요청은 스크립트를 통한 `/api/ai/**` 호출만 한다.

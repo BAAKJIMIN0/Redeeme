@@ -58,6 +58,17 @@ export const checkRecheck = (code, queries, allCodes) => {
 };
 export const recheckOk = (r) => r.solo >= 2;
 
+// 고정 출처(sources.mjs) 결과 파일이 오늘(KST) 만든 것인지 확인한다. 아니면 멈춘다.
+export const requireSources = (path) => {
+  let s;
+  try { s = JSON.parse(readFileSync(path, 'utf8')); } catch { s = null; }
+  if (!s || s.kind !== 'sources' || s.generatedAt !== today() || !Array.isArray(s.games)) {
+    console.error(`오늘 만든 고정 출처 파일이 없습니다(--sources ${path ?? '(없음)'}). 먼저 실행하세요: node .claude/skills/collect-coupons/sources.mjs <scratchpad>/sources.json  — 아무것도 보내지 않았습니다.`);
+    process.exit(1);
+  }
+  return s;
+};
+
 // 커뮤니티 쿠폰 공지(community.mjs notices) 결과 파일이 오늘(KST) 만든 것인지 확인한다. 아니면 멈춘다.
 export const requireNotices = (path) => {
   let n;
