@@ -1,20 +1,21 @@
-// 사용법: node report-checked.mjs <verdicts.json> --notices <notices.json> [--partial] [--dry]
+// 사용법: node report-checked.mjs <verdicts.json> --notices <notices.json> --sources <sources.json> [--reopened <reopened.json>] [--partial] [--dry]
 // 점검 대상(마감일이 안 지난 쿠폰)이 하나라도 빠지면 거부한다. 일부 게임만 점검할 때만 --partial을 붙인다.
 // verdicts.json의 verdict가 "EXPIRED"인 쿠폰만 사이트에 만료로 바로 반영한다(/api/ai/coupons/{id}/expire).
 // 서버가 쿠폰의 만료일을 확인된 종료일(없으면 어제)로 바꾸고, 근거는 문제 신고(source=AI)로 남긴다.
 // 이미 만료 처리된 쿠폰은 서버가 SKIPPED로 돌려준다.
 import { readFileSync } from 'node:fs';
-import { checkRecheck, getCoupons, postAi, recheckOk, requireAiKey, requireNotices, today } from '../collect-coupons/lib.mjs';
+import { checkRecheck, getCoupons, postAi, normCode, recheckOk, requireAiKey, requireNotices, requireSources, today } from '../collect-coupons/lib.mjs';
 
 const args = process.argv.slice(2);
 const dry = args.includes('--dry');
-const path = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--notices');
+const path = args.find((a, i) => !a.startsWith('--') && !['--notices', '--sources', '--reopened'].includes(args[i - 1]));
 if (!path) {
-  console.error('사용법: node report-checked.mjs <verdicts.json> --notices <notices.json> [--dry]');
+  console.error('사용법: node report-checked.mjs <verdicts.json> --notices <notices.json> --sources <sources.json> [--reopened <reopened.json>] [--partial] [--dry]');
   process.exit(1);
 }
-const ni = args.indexOf('--notices');
-requireNotices(ni >= 0 ? args[ni + 1] : null);
+const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
+requireNotices(opt('--notices'));
+const sources = requireSources(opt('--sources'), opt('--reopened'));
 if (!dry) requireAiKey();
 
 const verdicts = JSON.parse(readFileSync(path, 'utf8'));
@@ -69,5 +70,10 @@ const count = (k) => verdicts.filter((v) => v.verdict === k).length;
 console.log(`판정: 만료 ${count('EXPIRED')} / 사용 가능 ${count('ACTIVE')} / 불확실 ${count('UNKNOWN')}`);
 console.log(`만료 반영 ${sent.length}건${dry ? ' (dry run)' : ''}, 건너뜀 ${skipped.length}건, 실패 ${failed.length}건`);
 sent.forEach((s) => console.log('  +', s));
+// 최근 출처가 만료라고만 하는데 만료로 판정하지 않은 쿠폰은 관리자가 볼 수 있게 알린다(판정은 바꾸지 않는다)
+for (const g of sources.games) for (const r of g.registered) {
+  const v = verdicts.find((x) => x.couponId === r.id && normCode(x.code ?? '') === normCode(r.code));
+  if (v && v.verdict !== 'EXPIRED' && r.expiredFresh.length && !r.activeFresh.length) console.log(`  ? #${r.id} ${g.korName} ${r.code}: 최근 출처(${r.expiredFresh.join('+')})는 만료라고 하고 사용 가능이라는 최근 출처는 없는데 ${v.verdict}로 판정함 — 보고에 적을 것`);
+}
 skipped.forEach((s) => console.log('  -', s));
 failed.forEach((s) => console.log('  !', s));

@@ -59,12 +59,41 @@ export const checkRecheck = (code, queries, allCodes) => {
 export const recheckOk = (r) => r.solo >= 2;
 
 // 고정 출처(sources.mjs) 결과 파일이 오늘(KST) 만든 것인지 확인한다. 아니면 멈춘다.
-export const requireSources = (path) => {
+// 읽지 못한 출처는 직접 다시 연 기록(reopened.json)이 있어야 하고, 거기서 읽은 코드를 집계에 합친다.
+export const requireSources = (path, reopenedPath) => {
   let s;
   try { s = JSON.parse(readFileSync(path, 'utf8')); } catch { s = null; }
   if (!s || s.kind !== 'sources' || s.generatedAt !== today() || !Array.isArray(s.games)) {
     console.error(`오늘 만든 고정 출처 파일이 없습니다(--sources ${path ?? '(없음)'}). 먼저 실행하세요: node .claude/skills/collect-coupons/sources.mjs <scratchpad>/sources.json  — 아무것도 보내지 않았습니다.`);
     process.exit(1);
+  }
+  let re = [];
+  try { if (reopenedPath) re = JSON.parse(readFileSync(reopenedPath, 'utf8')); } catch { re = null; }
+  if (!Array.isArray(re)) { console.error(`reopened.json을 읽을 수 없습니다(${reopenedPath}). 아무것도 보내지 않았습니다.`); process.exit(1); }
+  const list = (x) => Array.isArray(x) ? x.map((c) => String(c).trim()).filter(Boolean) : [];
+  const valid = (r) => (r.result === 'read' && list(r.active).length + list(r.expired).length > 0 && (r.updated === null || /^\d{4}-\d{2}-\d{2}$/.test(r.updated ?? '')))
+    || (r.result === 'blocked' && String(r.detail ?? '').trim().length >= 5);
+  const missing = s.failed.filter((f) => f.mustReopen && !re.some((r) => r.url === f.url && valid(r)));
+  if (missing.length > 0) {
+    console.error(`읽지 못한 고정 출처 ${missing.length}곳을 다시 확인한 기록이 없습니다 — WebFetch로 열고 --reopened <reopened.json>에 남기세요(SKILL.md 2단계). 아무것도 보내지 않았습니다.`);
+    missing.forEach((f) => console.error(`  ? ${f.korName} ${f.name} ${f.url} — ${f.error}`));
+    process.exit(1);
+  }
+  for (const f of s.failed.filter((x) => x.mustReopen)) {
+    const r = re.find((x) => x.url === f.url && valid(x));
+    if (r.result !== 'read') continue;
+    const g = s.games.find((x) => x.gameId === f.gameId);
+    const age = r.updated && r.updated >= s.freshSince && r.updated <= today() ? 'Fresh' : 'Old';
+    const expired = list(r.expired); const exp = new Set(expired.map(normCode));
+    const add = (code, state) => {
+      let row = [...g.newCodes, ...g.registered].find((x) => normCode(x.code) === normCode(code));
+      if (!row) { row = { code, activeFresh: [], activeOld: [], expiredFresh: [], expiredOld: [], official: false, inHistory: false }; g.newCodes.push(row); }
+      const key = state + age;
+      if (!row[key].includes(f.name)) row[key].push(f.name);
+    };
+    list(r.active).filter((c) => !exp.has(normCode(c))).forEach((c) => add(c, 'active'));
+    expired.forEach((c) => add(c, 'expired'));
+    for (const n of g.newCodes) n.mustReview = n.activeFresh.length > 0 && !n.expiredFresh.length && !n.inHistory;
   }
   return s;
 };

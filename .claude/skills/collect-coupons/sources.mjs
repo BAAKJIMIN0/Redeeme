@@ -25,7 +25,15 @@ const text = (h) => h.replace(/<[^>]+>/g, ' ').replace(/&#0*39;|&apos;|&rsquo;/g
 async function get(url, headers = {}) {
   const res = await fetch(url, { headers: { 'User-Agent': UA, 'Accept-Language': 'en,ko;q=0.8', ...headers }, signal: AbortSignal.timeout(20_000) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.text();
+  const body = await res.text();
+  // 봇 확인 화면은 202나 200으로 오기도 한다. 페이지 구조가 바뀐 것과 구분해서 적는다(우회하지 않는다).
+  const waf = res.headers.get('x-amzn-waf-action') ?? res.headers.get('cf-mitigated');
+  if (waf || res.status === 202 || (body.length < 20_000 && /awswaf|captcha|just a moment|verify you are human/i.test(body))) throw new Error(`차단: 봇 확인 화면(${shape(body, res.status)}${waf ? `, ${waf}` : ''})`);
+  return body;
+}
+// 실패 원인을 나중에 알 수 있게 응답 모양을 남긴다
+function shape(html, status = 200) {
+  return `HTTP ${status}, ${html.length}자, 제목 "${text(html.match(/<title[^>]*>([^<]*)/i)?.[1] ?? '없음').slice(0, 60)}", 소제목 ${(html.match(/<h[1-6]\b/g) ?? []).length}개`;
 }
 
 // 코드처럼 생긴 문자열: 대문자·숫자 6자 이상, 글자+숫자 혼합, 또는 대문자가 중간에 섞인 긴 영문(TempestWitch)
@@ -62,7 +70,7 @@ const READ = {
   async page(s) {
     const html = await get(s.url);
     const sec = sections(html);
-    if (!sec.some((x) => x.state === 'active')) throw new Error('사용 가능 구역을 찾지 못함(페이지 구조 확인 필요)');
+    if (!sec.some((x) => x.state === 'active')) throw new Error(`사용 가능 구역을 찾지 못함(${shape(html)})`);
     const of = (st) => sec.filter((x) => x.state === st).map((x) => x.text).join('\n');
     return { updated: updatedAt(html), active: of('active'), expired: of('expired') };
   },
@@ -157,7 +165,8 @@ const has = (s, code) => {
 const result = { kind: 'sources', generatedAt: today(), partial: names.length > 0, freshSince, games: [], failed: [], weak: [] };
 for (const g of games) {
   const src = jobs.filter((j) => j.gameId === g.id).map((j) => read.get(j));
-  src.filter((s) => !s.ok).forEach((s) => result.failed.push({ korName: g.korName, name: s.name, url: s.url, error: s.error }));
+  src.filter((s) => !s.ok).forEach((s) => result.failed.push({ gameId: g.id, korName: g.korName, name: s.name, url: s.url, error: s.error,
+    mustReopen: !s.server || g.servers.includes(s.server) || g.servers.includes('ALL') }));
   // 사이트가 지원하지 않는 서버의 목록은 근거로 쓰지 않는다(본문은 activeText에 참고로 남긴다)
   const ok = src.filter((s) => s.ok && (!s.server || g.servers.includes(s.server) || g.servers.includes('ALL')));
   // weak: 최근 갱신된 쓸 만한 출처가 없는 게임 → 웹 검색을 extended로 해야 한다
@@ -196,4 +205,4 @@ for (const g of result.games) {
   for (const p of g.sources.flatMap((s) => s.posts ?? [])) console.log(`    공지 ${p.title.slice(0, 80)} ${p.url}`);
 }
 if (result.weak.length) console.log(`! 최신 고정 출처가 없는 게임: ${result.weak.join(', ')} — extended 웹 검색 필수(SKILL.md 2-2)`);
-for (const f of result.failed) console.log(`! 읽지 못함: ${f.korName} ${f.name} — ${f.error} (WebFetch로 열어 볼 것) ${f.url}`);
+for (const f of result.failed) console.log(`! 읽지 못함: ${f.korName} ${f.name} — ${f.error} ${f.mustReopen ? '(WebFetch로 열고 reopened.json에 기록)' : '(지원하지 않는 서버 목록이라 생략 가능)'} ${f.url}`);

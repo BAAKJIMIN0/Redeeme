@@ -1,4 +1,5 @@
-// 사용법: node submit-reports.mjs <candidates.json> --held <held.json> --notices <notices.json> --sources <sources.json> [--dry]
+// 사용법: node submit-reports.mjs <candidates.json> --held <held.json> --notices <notices.json> --sources <sources.json> [--reopened <reopened.json>] [--dry]
+// 읽지 못한 고정 출처가 있으면 직접 다시 연 기록(--reopened)이 필수다.
 // sources.json에서 '검토 필요'로 나온 코드는 candidates나 held 중 한 곳에 반드시 있어야 한다(조용히 빠뜨리는 것을 막는다).
 // held.json: 보류한 후보와 개별 재검증 기록(SKILL.md 3-1). 보류가 없으면 []. 기록이 모자라면 아무것도 등록하지 않는다.
 import { readFileSync } from 'node:fs';
@@ -9,13 +10,13 @@ const args = process.argv.slice(2);
 const dry = args.includes('--dry');
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
 const heldFile = opt('--held');
-const file = args.find((a, i) => !a.startsWith('--') && !['--held', '--notices', '--sources'].includes(args[i - 1]));
+const file = args.find((a, i) => !a.startsWith('--') && !['--held', '--notices', '--sources', '--reopened'].includes(args[i - 1]));
 if (!file || !heldFile) {
-  console.error('사용법: node submit-reports.mjs <candidates.json> --held <held.json> --notices <notices.json> --sources <sources.json> [--dry]\n  held.json은 필수다(보류 후보가 없으면 []).');
+  console.error('사용법: node submit-reports.mjs <candidates.json> --held <held.json> --notices <notices.json> --sources <sources.json> [--reopened <reopened.json>] [--dry]\n  held.json은 필수다(보류 후보가 없으면 []).');
   process.exit(1);
 }
 requireNotices(opt('--notices'));
-const sources = requireSources(opt('--sources'));
+const sources = requireSources(opt('--sources'), opt('--reopened'));
 
 // 보류 후보는 전부 개별 재검증(그 코드만 넣은 검색어 2개 이상)을 거쳐야 한다.
 const held = JSON.parse(readFileSync(heldFile, 'utf8'));
@@ -31,10 +32,12 @@ if (notRechecked.length > 0) {
 const candidates = JSON.parse(readFileSync(file, 'utf8'));
 const key = (gameId, code) => `${gameId}:${normCode(code)}`;
 const handled = new Set([...candidates, ...held].map((x) => key(x.gameId, x.code ?? '')));
-const missed = sources.games.flatMap((g) => g.newCodes.filter((n) => n.mustReview && !handled.has(key(g.gameId, n.code))).map((n) => `${g.korName} ${n.code} (${n.activeFresh.join('+')})`));
+const already = new Set((await getCoupons()).map((c) => key(c.gameId, c.code))); // 직접 연 페이지에는 이미 만료 처리된 쿠폰도 섞여 있다
+const missed = sources.games.flatMap((g) => g.newCodes.filter((n) => n.mustReview && !already.has(key(g.gameId, n.code)) && !handled.has(key(g.gameId, n.code))).map((n) => `${g.korName} ${n.code} (${n.activeFresh.join('+')})`));
 if (missed.length > 0) {
   console.error(`고정 출처에 있는데 판단하지 않은 새 코드 ${missed.length}건 — 등록(candidates)하거나 보류(held)에 이유를 남기세요. 아무것도 등록하지 않았습니다.`);
   missed.forEach((m) => console.error('  ?', m));
+  await new Promise((r) => setTimeout(r, 200)); // Windows Node가 fetch 직후 종료할 때 내는 오류 방지
   process.exit(1);
 }
 // 최근 갱신된 고정 출처가 만료라고 하는 코드는 등록하지 않는다.

@@ -40,7 +40,16 @@ node .claude/skills/collect-coupons/sources.mjs <scratchpad>/sources.json
 - `gachafeed(인용)`은 다른 코드 트래커를 옮긴 것이라 **출처 수로 세지 않는다**. `gachafeed`가 공식 X·디스코드·포럼을 근거로 든 코드는 `official: true`가 되고 공식 채널 1곳으로 친다.
 - gachafeed의 "안 된다는 익명 신고"는 이미 받은 사람도 누를 수 있어서, 그것만으로 3단계의 "작동하지 않는다는 보고"로 보지 않는다. 공식 근거가 없는 코드라면 보류 이유가 된다.
 - 보상·종료 시각은 `sources[].activeText`에서 읽는다. 이터널 리턴은 공식 공지 본문에서 코드를 뽑은 것이라 공식 출처 1곳으로 친다(기간이 지났는지는 본문으로 확인한다).
-- `failed`의 페이지는 **WebFetch로 직접 열어** 확인한다. 그래도 안 되면 최종 보고에 적는다.
+- `failed`의 페이지(`mustReopen: true`)는 **전부 WebFetch로 직접 열고** 결과를 스크래치패드의 `reopened.json`에 남긴다. **기록이 빠지면 등록·만료 스크립트가 모두 거부한다.** 하나도 실패하지 않았으면 만들지 않아도 된다.
+  ```json
+  [
+    { "url": "<failed의 url 그대로>", "result": "read", "updated": "2026-12-24", "active": ["CODE1"], "expired": ["CODE2"] },
+    { "url": "https://...", "result": "blocked", "detail": "WebFetch도 HTTP 403" }
+  ]
+  ```
+  - `read`: 페이지의 사용 가능/만료 목록에 있는 코드를 **빠짐없이** 옮긴다. `updated`는 페이지에 적힌 갱신일이고 없으면 `null`이다. 스크립트가 이 코드들을 출처 집계에 합치므로, 여기서 나온 새 코드도 등록하거나 보류해야 한다.
+  - `blocked`: 실제로 열어 본 뒤에도 못 읽었을 때만 쓰고, 나온 오류를 `detail`에 적는다. **열어 보지 않고 `blocked`로 적지 않는다.** 차단을 우회하지 않는다. 최종 보고에도 적는다.
+  - `failed[].error`가 "차단: 봇 확인 화면"이면 접근이 막힌 것이고, "구역을 찾지 못함"이면 괄호 안의 응답 모양(글자 수·제목)을 최종 보고에 그대로 옮긴다.
 - 자동 추출은 한글 코드와 소문자 코드를 놓친다. 리버스: 1999, 이터널 리턴처럼 한국 서버 코드가 따로 있는 게임은 2-2단계 웹 검색도 꼼꼼히 한다.
 
 ### 2-1. 커뮤니티 쿠폰 공지 확인 (필수)
@@ -128,9 +137,10 @@ node .claude/skills/collect-coupons/community.mjs notices <scratchpad>/notices.j
   - 그 외 게임은 **공식 웹 리딤 페이지가 실제로 있다고 확인된 경우에만** URL을 넣는다. 추측으로 만든 URL은 넣지 않는다.
 
 ```bash
-node .claude/skills/collect-coupons/submit-reports.mjs <scratchpad>/candidates.json --held <scratchpad>/held.json --notices <scratchpad>/notices.json --sources <scratchpad>/sources.json        # 실제 등록
-node .claude/skills/collect-coupons/submit-reports.mjs <scratchpad>/candidates.json --held <scratchpad>/held.json --notices <scratchpad>/notices.json --sources <scratchpad>/sources.json --dry  # 테스트
+node .claude/skills/collect-coupons/submit-reports.mjs <scratchpad>/candidates.json --held <scratchpad>/held.json --notices <scratchpad>/notices.json --sources <scratchpad>/sources.json --reopened <scratchpad>/reopened.json        # 실제 등록
+node .claude/skills/collect-coupons/submit-reports.mjs <scratchpad>/candidates.json --held <scratchpad>/held.json --notices <scratchpad>/notices.json --sources <scratchpad>/sources.json --reopened <scratchpad>/reopened.json --dry  # 테스트
 ```
+`--reopened`는 읽지 못한 고정 출처가 없으면 뺀다.
 스크립트가 사이트 등록 쿠폰·history.json과 한 번 더 대조한다. 서버도 같은 게임에 같은 코드가 있거나 마감일이 지났으면 `SKIPPED`로 건너뛴다. 중복 등록은 서버가 막으므로 history.json에는 기록하지 않는다(저장소 파일이 바뀌지 않는다).
 
 ## 최종 보고 형식
