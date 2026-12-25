@@ -1,19 +1,19 @@
 {
-  "_설명": "gameId별 고정 출처. sources.mjs가 매일 전부 읽는다. kind: page(기본, Active/Expired 제목으로 구역을 나누는 정리 페이지) | gachafeed(전 게임, 코드별 상태·종료 시각·근거) | hoyocodes(JSON API) | hoyolab(HoYoLAB 공식, 방송 코드) | ernews(이터널 리턴 공식 공지 최근 글 본문). server: 그 목록이 특정 서버용일 때만 적는다. 게임이 그 서버를 지원하지 않으면 근거에서 뺀다. 한 사이트는 게임당 한 번만 넣는다(출처 수를 사이트 단위로 센다).",
+  "_설명": "gameId별 고정 출처. sources.mjs가 매일 전부 읽는다. kind: page(기본, Active/Expired 제목으로 구역을 나누는 정리 페이지) | gachafeed(전 게임, 코드별 상태·종료 시각·근거) | hoyocodes(JSON API) | hoyolab(HoYoLAB 공식, 방송 코드) | ernews(이터널 리턴 공식 공지 최근 글 본문). server: 그 목록이 특정 서버용일 때만 적는다. 게임이 그 서버를 지원하지 않으면 근거에서 뺀다. 한 사이트는 게임당 한 번만 넣는다(출처 수를 사이트 단위로 센다). game8은 클라우드에서 봇 확인 화면으로 막혀 넣지 않는다.",
   "games": {
     "5": [
       { "name": "gachafeed", "kind": "gachafeed", "url": "https://gachafeed.moe/genshin/codes/" },
       { "name": "HoYoLAB", "kind": "hoyolab", "gid": 2, "official": true },
       { "name": "hoyo-codes", "kind": "hoyocodes", "url": "https://hoyo-codes.seria.moe/codes?game=genshin" },
       { "name": "genshin-builds", "url": "https://genshin-builds.com/en/codes" },
-      { "name": "game8", "url": "https://game8.co/games/Genshin-Impact/archives/304759" },
+      { "name": "pockettactics", "url": "https://www.pockettactics.com/genshin-impact/codes" },
       { "name": "pocketgamer", "url": "https://www.pocketgamer.com/genshin-impact/codes" }
     ],
     "6": [
       { "name": "gachafeed", "kind": "gachafeed", "url": "https://gachafeed.moe/hsr/codes/" },
       { "name": "HoYoLAB", "kind": "hoyolab", "gid": 6, "official": true },
       { "name": "hoyo-codes", "kind": "hoyocodes", "url": "https://hoyo-codes.seria.moe/codes?game=hkrpg" },
-      { "name": "game8", "url": "https://game8.co/games/Honkai-Star-Rail/archives/410296" },
+      { "name": "pockettactics", "url": "https://www.pockettactics.com/honkai-star-rail/codes" },
       { "name": "pocketgamer", "url": "https://www.pocketgamer.com/honkai-star-rail/codes" }
     ],
     "7": [
@@ -23,11 +23,11 @@
       { "name": "igitems", "url": "https://igitems.com/zzz/codes/codes" },
       { "name": "vgtimes", "url": "https://vgtimes.com/cheats/114908-zenless-zone-zero-kodlar-aralk-2026.html" },
       { "name": "genshin-builds", "url": "https://genshin-builds.com/en/zenless/codes" },
-      { "name": "game8", "url": "https://game8.co/games/Zenless-Zone-Zero/archives/435683" }
+      { "name": "pockettactics", "url": "https://www.pockettactics.com/zenless-zone-zero/codes" }
     ],
     "3": [
       { "name": "gachafeed", "kind": "gachafeed", "url": "https://gachafeed.moe/wuwa/codes/" },
-      { "name": "game8", "url": "https://game8.co/games/Wuthering-Waves/archives/453149" },
+      { "name": "pockettactics", "url": "https://www.pockettactics.com/wuthering-waves/codes" },
       { "name": "vgtimes", "url": "https://vgtimes.com/cheats/114898-codes-wuthering-waves-dcembre-2026.html" },
       { "name": "pocketgamer", "url": "https://www.pocketgamer.com/wuthering-waves/codes" }
     ],
@@ -44,7 +44,6 @@
     "4": [
       { "name": "gachafeed", "kind": "gachafeed", "url": "https://gachafeed.moe/endfield/codes/" },
       { "name": "genshin-builds", "url": "https://genshin-builds.com/en/arknights-endfield/codes" },
-      { "name": "game8", "url": "https://game8.co/games/Arknights-Endfield/archives/571509" },
       { "name": "pocketgamer", "url": "https://www.pocketgamer.com/arknights-endfield/codes" }
     ],
     "8": [

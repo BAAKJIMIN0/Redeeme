@@ -23,7 +23,7 @@ description: 매일 00시(KST) 예약 실행용. 새 쿠폰 수집·등록(/coll
 - `sources.json`의 `failed`(`mustReopen`)를 전부 WebFetch로 열어 보고 `reopened.json`에 남겼다
 - `submit-reports.mjs`를 `candidates.json`·`held.json`·`notices.json`·`sources.json`으로 실행했고 재검증 검사를 통과했다(등록 0건이어도 실행한다)
 - `report-checked.mjs`를 `verdicts.json`·`notices.json`·`sources.json`으로 실행했고 재검증 검사를 통과했다(만료 0건이어도 실행한다)
-- 스크립트가 재검증 부족이나 누락으로 거부하면 빠진 것을 마저 하고 다시 실행한다. 끝내 못 하면 최종 보고의 한 줄 요약과 **푸시 알림 둘 다 맨 앞에** `실패:`를 붙이고 이유를 적는다. 일부만 하고 "완료"라고 쓰지 않는다
+- 스크립트가 재검증 부족이나 누락으로 거부하면 빠진 것을 **실제로** 마저 하고 다시 실행한다. 통과하려고 하지 않은 검색이나 열람을 기록하지 않는다. `report-checked.mjs`가 일부만 반영하고 종료 코드 1로 끝난 것도 실패다. 끝내 못 하면 최종 보고의 한 줄 요약과 **푸시 알림 둘 다 맨 앞에** `실패:`를 붙이고 이유를 적는다. 일부만 하고 "완료"라고 쓰지 않는다
 - 시간이 오래 걸린다는 이유로 중간에 끝내지 않는다
 
 ## 시작 전 확인

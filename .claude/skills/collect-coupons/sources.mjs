@@ -63,6 +63,12 @@ function sections(html) {
     else if (state !== 'expired' && level > 1 && /active|working|\bnew(?:est)?\b|latest|current|permanent|at a glance|list of .*codes|codes (?:&|and) rewards|(?:redeem|coupon) all/i.test(title)) state = 'active';
     stack.push({ level, state });
     return { state, title, text: text(body.slice(h.index + h[0].length, hs[i + 1]?.index ?? body.length)) };
+  }).flatMap((s) => {
+    // 제목 대신 본문 문장으로 목록을 여는 페이지: "Here are all of the new ZZZ codes: ... Expired codes: ..."
+    const [head, ...past] = s.text.split(/\bexpired codes:/i);
+    const at = head.match(/here are all (?:of )?the (?:new|active|current|working)[^:.]{0,60}codes:/i);
+    const live = s.state !== 'expired' && at ? [{ ...s, state: 'active', text: head.slice(at.index + at[0].length) }] : [{ ...s, text: head }];
+    return past.length ? [...live, { ...s, state: 'expired', text: past.join(' ') }] : live;
   }).filter((s) => s.state !== 'other');
 }
 
@@ -72,6 +78,8 @@ const READ = {
     const sec = sections(html);
     if (!sec.some((x) => x.state === 'active')) throw new Error(`사용 가능 구역을 찾지 못함(${shape(html)})`);
     const of = (st) => sec.filter((x) => x.state === st).map((x) => x.text).join('\n');
+    // 읽기는 됐는데 코드가 0개면 조용히 '정보 없음'이 되지 않게 실패로 알린다
+    if (!extract(of('active')).length && !/\b(?:no|aren't any|are not any)\b[^.]{0,40}\bcodes?\b/i.test(of('active'))) throw new Error(`사용 가능 구역에 코드가 없음(${shape(html)})`);
     return { updated: updatedAt(html), active: of('active'), expired: of('expired') };
   },
   // 페이지에 들어 있는 JSON: 코드별 상태·종료 시각·근거(공식 X/디스코드/포럼, 손 확인, 다른 코드 트래커 인용)

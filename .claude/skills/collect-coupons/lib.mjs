@@ -47,12 +47,15 @@ export const postAi = async (path, body) => {
 // 개별 재검증 기록 검사. queries 중 그 코드만 들어 있는(다른 코드가 섞이지 않은) 검색어 수를 센다.
 // community(커뮤니티 코드 검색 사용 여부)는 보고용이며 필수는 아니다.
 export const COMMUNITY_PREFIX = '(커뮤니티';
+// 검색 엔진은 문장부호를 무시하므로 코드 끝의 ! 같은 기호는 빠져도 같은 검색어로 본다.
 export const checkRecheck = (code, queries, allCodes) => {
-  const c = normCode(code);
+  const bare = (x) => normCode(x).replace(/^[!?~.]+|[!?~.]+$/g, '') || normCode(x);
+  const c = bare(code);
+  const others = allCodes.map(bare);
   const qs = Array.isArray(queries) ? queries.map((q) => String(q)) : [];
   const solo = qs.filter((q) => {
     const s = q.toLowerCase();
-    return s.includes(c) && !allCodes.some((other) => other !== c && !c.includes(other) && s.includes(other));
+    return s.includes(c) && !others.some((other) => other !== c && !c.includes(other) && s.includes(other));
   });
   return { solo: solo.length, community: solo.some((q) => q.startsWith(COMMUNITY_PREFIX)) };
 };
@@ -83,6 +86,8 @@ export const requireSources = (path, reopenedPath) => {
     const r = re.find((x) => x.url === f.url && valid(x));
     if (r.result !== 'read') continue;
     const g = s.games.find((x) => x.gameId === f.gameId);
+    const src = g.sources.find((x) => x.url === f.url);
+    if (src) src.updated = r.updated;
     const age = r.updated && r.updated >= s.freshSince && r.updated <= today() ? 'Fresh' : 'Old';
     const expired = list(r.expired); const exp = new Set(expired.map(normCode));
     const add = (code, state) => {
@@ -96,6 +101,17 @@ export const requireSources = (path, reopenedPath) => {
     for (const n of g.newCodes) n.mustReview = n.activeFresh.length > 0 && !n.expiredFresh.length && !n.inHistory;
   }
   return s;
+};
+
+// 만료로 반영하면 안 되는 엇갈림: 사용 가능이라고 하는 최근 출처. 단, 그보다 나중에 갱신된 출처 2곳 이상이 만료라고 하면 옛 정보로 본다.
+export const liveConflicts = (sources, couponId) => {
+  for (const g of sources.games) {
+    const r = g.registered.find((x) => x.id === couponId);
+    if (!r) continue;
+    const date = (name) => g.sources.find((x) => x.name === name)?.updated ?? '';
+    return r.activeFresh.filter((n) => !n.endsWith('(인용)') && r.expiredFresh.filter((e) => date(e) > date(n)).length < 2).map((n) => `${n} ${date(n)}`);
+  }
+  return [];
 };
 
 // 커뮤니티 쿠폰 공지(community.mjs notices) 결과 파일이 오늘(KST) 만든 것인지 확인한다. 아니면 멈춘다.
