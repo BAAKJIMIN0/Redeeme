@@ -4,6 +4,7 @@ import styles from './AdminCouponItem.module.css';
 import type { Coupon, RewardItem, Game } from '@/types';
 import { updateCoupon, deleteCoupon } from '@/api/admin';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
+import LinkIcon from '@/components/LinkIcon/LinkIcon';
 import ExpiryBadge from '@/components/ExpiryBadge/ExpiryBadge';
 import RewardList from '@/components/RewardList/RewardList';
 import { useToast } from '@/hooks/useToast';
@@ -133,11 +134,7 @@ function AdminCouponItem({ coupon, games, servers, reportCount, onChanged }: Pro
               onClick={() => setShowUrlInput(!showUrlInput)}
               title="링크 URL"
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                <polyline points="15 3 21 3 21 9" />
-                <line x1="10" y1="14" x2="21" y2="3" />
-              </svg>
+              <LinkIcon />
             </button>
           </div>
           {showUrlInput && (
@@ -179,11 +176,7 @@ function AdminCouponItem({ coupon, games, servers, reportCount, onChanged }: Pro
           <span className={styles.codeBox} onClick={handleCopy}>{coupon.code}</span>
           {coupon.quickUrl && (
             <a href={coupon.quickUrl} target="_blank" rel="noopener noreferrer" className={styles.linkIcon} title="쿠폰 교환 페이지">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                <polyline points="15 3 21 3 21 9" />
-                <line x1="10" y1="14" x2="21" y2="3" />
-              </svg>
+              <LinkIcon />
             </a>
           )}
         </div>
