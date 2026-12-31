@@ -24,7 +24,7 @@ export const getCoupons = async () => {
   return res.json();
 };
 
-// AI 전용 API(/api/ai/**) 호출. 서버가 검토 없이 바로 반영하므로 X-AI-Key가 필요하다.
+// AI 전용 API(/api/ai/**) 호출. 등록은 바로 반영되고 만료는 관리자 승인 대기함에 들어간다. X-AI-Key가 필요하다.
 export const requireAiKey = () => {
   const key = process.env.AI_BOT_KEY;
   if (!key) {
@@ -41,7 +41,21 @@ export const postAi = async (path, body) => {
     body: JSON.stringify(body),
   });
   if (!res.ok) return { ok: false, status: res.status, text: (await res.text()).slice(0, 200) };
-  return { ok: true, status: res.status, data: await res.json() }; // { status: CREATED|EXPIRED|SKIPPED, couponId, message }
+  return { ok: true, status: res.status, data: await res.json() }; // { status: CREATED|PENDING|SKIPPED, couponId, message }
+};
+
+// 만료 제안이 승인 대기 중인 쿠폰 ID. 관리자가 볼 차례이므로 다시 점검하지 않는다.
+// 키가 없거나(dry) 조회에 실패하면 빈 목록으로 보고 전부 점검한다(다시 제안해도 서버가 SKIPPED로 건너뛴다).
+export const getPendingExpiryIds = async () => {
+  if (!process.env.AI_BOT_KEY) return new Set();
+  try {
+    const res = await fetch(`${API}/ai/coupons/pending-expiry`, { headers: { 'X-AI-Key': process.env.AI_BOT_KEY } });
+    if (!res.ok) throw new Error(String(res.status));
+    return new Set(await res.json());
+  } catch (e) {
+    console.error(`승인 대기 목록 조회 실패(${e.message}) — 대기 중인 쿠폰도 점검 대상에 넣습니다.`);
+    return new Set();
+  }
 };
 
 // 개별 재검증 기록 검사. queries 중 그 코드만 들어 있는(다른 코드가 섞이지 않은) 검색어 수를 센다.

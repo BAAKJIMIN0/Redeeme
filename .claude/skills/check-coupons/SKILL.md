@@ -1,19 +1,19 @@
 ---
 name: check-coupons
-description: redeeme.cc에 등록된 쿠폰을 하나씩 웹에서 검색해 아직 사용 가능한지 확인하고, 만료가 확인된 쿠폰을 사이트에 바로 만료로 반영한다(관리자 검토 없음). 마감일이 비어 있거나 날짜보다 일찍 막힌 쿠폰도 잡는다. "쿠폰 만료됐는지 확인해줘", "등록된 쿠폰 점검해줘", "아직 쓸 수 있는지 봐줘" 같은 요청이나 /check-coupons 호출 시 사용.
+description: redeeme.cc에 등록된 쿠폰을 하나씩 웹에서 검색해 아직 사용 가능한지 확인하고, 만료가 확인된 쿠폰을 관리자 승인 대기함에 넣는다(관리자가 승인해야 만료로 바뀐다). 마감일이 비어 있거나 날짜보다 일찍 막힌 쿠폰도 잡는다. "쿠폰 만료됐는지 확인해줘", "등록된 쿠폰 점검해줘", "아직 쓸 수 있는지 봐줘" 같은 요청이나 /check-coupons 호출 시 사용.
 ---
 
 # 등록 쿠폰 만료 점검
 
-redeeme.cc(운영 사이트)에 **이미 등록된 쿠폰**을 하나씩 검색해서 만료 여부를 판정하고, 만료가 확인된 것만 **AI 전용 API(`POST /api/ai/coupons/{id}/expire`)로 바로 반영**한다.
-서버는 쿠폰을 지우지 않고 만료일만 바꾼다(확인된 종료일, 모르면 어제). 사이트는 만료일로 만료 여부를 표시하므로 바로 "만료"로 보인다. 근거는 문제 신고(source=AI)로 남아 관리자가 되돌릴 때 참고할 수 있다.
+redeeme.cc(운영 사이트)에 **이미 등록된 쿠폰**을 하나씩 검색해서 만료 여부를 판정하고, 만료가 확인된 것만 **AI 전용 API(`POST /api/ai/coupons/{id}/expire`)로 관리자 승인 대기함에 제안**한다.
+제안만으로는 쿠폰이 바뀌지 않는다. 관리자가 "쿠폰 신고보기" 화면에서 근거와 출처를 보고 승인하면 그때 만료일(확인된 종료일, 모르면 제안 전날)이 반영된다. 관리자는 `evidence`와 `sourceUrl`만 보고 판단하므로 구체적으로 적는다.
 새 쿠폰 찾기는 `/collect-coupons`의 일이다. 이 스킬은 기존 쿠폰만 본다.
 
 ## 인증
-실제 반영에는 환경변수 `AI_BOT_KEY`가 필요하다(스크립트가 `X-AI-Key` 헤더로 보냄). 키 값을 출력하거나 남기지 않는다.
+실제 제안에는 환경변수 `AI_BOT_KEY`가 필요하다(스크립트가 `X-AI-Key` 헤더로 보냄). 키 값을 출력하거나 남기지 않는다.
 
 ## 인자 (선택)
-- `dry` / `테스트`: 검색·판정만 하고 **실제 반영은 하지 않음** (`--dry`로 스크립트 실행)
+- `dry` / `테스트`: 검색·판정만 하고 **실제 제안은 하지 않음** (`--dry`로 스크립트 실행)
 - 게임 이름(예: `니케 원신`): 해당 게임 쿠폰만 점검
 
 ## 절차
@@ -22,7 +22,7 @@ redeeme.cc(운영 사이트)에 **이미 등록된 쿠폰**을 하나씩 검색�
 ```bash
 node .claude/skills/check-coupons/list-targets.mjs <scratchpad>/targets.json [게임이름...]
 ```
-등록 쿠폰 중 마감일이 이미 지난 쿠폰(사이트에 이미 만료로 보이는 쿠폰)을 빼고 저장한다.
+등록 쿠폰 중 마감일이 이미 지난 쿠폰(사이트에 이미 만료로 보이는 쿠폰)과 만료 제안이 승인 대기 중인 쿠폰을 빼고 저장한다.
 각 항목: `id, gameId, korName, engName, code, server, createdAt, expiredAt, description`.
 
 ### 2. 쿠폰별 검색
@@ -45,7 +45,7 @@ node .claude/skills/check-coupons/list-targets.mjs <scratchpad>/targets.json [�
 2. 결과가 빈약하면(관련 결과 0~1개) 같은 쿠폰을 **`extended` 모드로 한 번 더** 검색한다.
 3. 코드가 언급된 페이지는 검색 요약만 보지 말고 **WebFetch로 열어** 날짜·만료 표시를 직접 확인한다. 공식 채널(공식 X·HoYoLAB 공지·공식 카페)이 보이면 우선 연다.
 4. 재검증 결과로 3단계 기준을 **다시 적용**한다. 기준을 충족하면 EXPIRED/ACTIVE로 확정하고, 그래도 안 되면 UNKNOWN으로 둔다.
-5. 재검증한 쿠폰은 판정 파일에 `recheck`를 남긴다(4단계 참고). **UNKNOWN에 `recheck`가 없거나 그 코드만 넣은 검색어가 2개 미만이면 스크립트가 그 쿠폰을 빼고 반영한 뒤 실패(종료 코드 1)로 끝낸다.** **실제로 실행한 검색어만 적는다.** 기록이 모자라다고 거부되면 검색을 더 하고 나서 고친다. 하지 않은 검색을 적는 것은 금지다.
+5. 재검증한 쿠폰은 판정 파일에 `recheck`를 남긴다(4단계 참고). **UNKNOWN에 `recheck`가 없거나 그 코드만 넣은 검색어가 2개 미만이면 스크립트가 그 쿠폰을 빼고 제안한 뒤 실패(종료 코드 1)로 끝낸다.** **실제로 실행한 검색어만 적는다.** 기록이 모자라다고 거부되면 검색을 더 하고 나서 고친다. 하지 않은 검색을 적는 것은 금지다.
 
 ### 3. 판정 기준
 - **EXPIRED**: 아래 중 하나에 해당해야 한다.
@@ -55,13 +55,13 @@ node .claude/skills/check-coupons/list-targets.mjs <scratchpad>/targets.json [�
 - **ACTIVE**: 최근 업데이트된 출처의 사용 가능 목록에 있다.
 - **UNKNOWN**: 정보가 없거나, 출처끼리 엇갈리거나, 출처의 업데이트 날짜가 쿠폰 등록일(`createdAt`)보다 오래됐다.
 
-- **날짜를 비교한다.** 사용 가능이라는 최근 출처가 있으면 만료로 반영하지 않는다(스크립트도 막는다). 단, 그 출처보다 **나중에 갱신된 출처 2곳 이상**이 만료라고 하면 옛 정보로 보고 EXPIRED로 판정할 수 있다. 막힌 쿠폰은 최종 보고의 불확실 표에 넣는다.
+- **날짜를 비교한다.** 사용 가능이라는 최근 출처가 있으면 만료로 제안하지 않는다(스크립트도 막는다). 단, 그 출처보다 **나중에 갱신된 출처 2곳 이상**이 만료라고 하면 옛 정보로 보고 EXPIRED로 판정할 수 있다. 막힌 쿠폰은 최종 보고의 불확실 표에 넣는다.
 
-애매하면 UNKNOWN으로 둔다. 검토 없이 반영되므로, 잘못된 판정은 살아 있는 쿠폰을 사용자에게 바로 "만료"로 보이게 만든다.
+애매하면 UNKNOWN으로 둔다. 관리자가 승인 전에 확인하지만, 그렇다고 기준을 낮추지 않는다. 잘못된 제안이 많으면 확인이 형식적으로 변하고, 살아 있는 쿠폰이 "만료"로 바뀔 수 있다.
 서버 구분에 주의한다. 글로벌에서 만료돼도 사이트 쿠폰의 `server`(예: KR)에서는 살아 있을 수 있다.
 
-### 4. 판정 파일 작성 → 반영
-스크래치패드에 `verdicts.json`을 작성한다. **점검한 모든 쿠폰**을 넣는다. 만료로 반영할 것이 없어도 파일을 만들고 스크립트를 **반드시 실행**한다(재검증 검사가 이 스크립트에 있다).
+### 4. 판정 파일 작성 → 승인 대기함에 제안
+스크래치패드에 `verdicts.json`을 작성한다. **점검한 모든 쿠폰**을 넣는다. 만료로 제안할 것이 없어도 파일을 만들고 스크립트를 **반드시 실행**한다(재검증 검사가 이 스크립트에 있다).
 ```json
 [
   {
@@ -79,21 +79,21 @@ node .claude/skills/check-coupons/list-targets.mjs <scratchpad>/targets.json [�
 ]
 ```
 - `verdict`: `EXPIRED` | `ACTIVE` | `UNKNOWN`
-- `EXPIRED`는 `evidence`(한국어 한 줄)와 `sourceUrl`이 필수다. 없으면 스크립트가 반영하지 않는다.
+- `EXPIRED`는 `evidence`(한국어 한 줄)와 `sourceUrl`이 필수다. 없으면 스크립트가 제안하지 않는다.
 - `recheck`: 2-1단계를 거친 쿠폰에 넣는다. `queries`(실제로 쓴 검색어 2개 이상, extended는 앞에 `(extended)`. **그 쿠폰 코드만 들어 있는 검색어가 2개 이상**이어야 한다), `opened`(WebFetch로 연 URL). **UNKNOWN은 필수**, 재검증으로 확정한 EXPIRED/ACTIVE도 넣는다.
 - `expiredAt`(선택): 출처에 실제 종료일이 있으면 `YYYY-MM-DD`로 넣는다. 없거나 오늘 이후 날짜면 서버가 어제 날짜로 처리한다.
 
 ```bash
-node .claude/skills/check-coupons/report-checked.mjs <scratchpad>/verdicts.json --notices <scratchpad>/notices.json --sources <scratchpad>/sources.json --reopened <scratchpad>/reopened.json        # 실제 반영
+node .claude/skills/check-coupons/report-checked.mjs <scratchpad>/verdicts.json --notices <scratchpad>/notices.json --sources <scratchpad>/sources.json --reopened <scratchpad>/reopened.json        # 실제 제안
 node .claude/skills/check-coupons/report-checked.mjs <scratchpad>/verdicts.json --notices <scratchpad>/notices.json --sources <scratchpad>/sources.json --reopened <scratchpad>/reopened.json --dry  # 테스트
 ```
 `--reopened`는 읽지 못한 고정 출처가 없으면 뺀다.
 **점검 대상이 하나라도 판정에서 빠지면 스크립트가 거부한다.** 게임 이름을 받아 일부만 점검할 때만 `--partial`을 붙인다.
-`EXPIRED`만 반영한다. 이미 만료 처리된 쿠폰은 서버가 `SKIPPED`로 건너뛴다.
+`EXPIRED`만 제안한다. 이미 만료됐거나, 승인 대기 중이거나, 관리자가 최근 14일 안에 "아직 사용 가능"으로 반려한 쿠폰은 서버가 `SKIPPED`로 건너뛴다(반려한 날 이후의 종료일을 `expiredAt`으로 보내면 새 근거로 보고 받는다).
 
 ## 최종 보고 형식
-1. 요약: 점검 N개 → 만료 / 사용 가능 / 불확실 개수, 반영 건수
-2. 만료 반영한 쿠폰 표 (게임 / 코드 / 반영된 만료일 / 근거 / 출처)
+1. 요약: 점검 N개 → 만료 / 사용 가능 / 불확실 개수, 제안 건수, 관리자 승인 대기 총 건수(스크립트가 출력한다)
+2. 만료 제안한 쿠폰 표 (게임 / 코드 / 제안한 만료일 / 근거 / 출처)
 3. 불확실한 쿠폰 표 (게임 / 코드 / 이유 / 재검증에 쓴 검색어 수). 관리자가 직접 확인할 목록
    - 재검증으로 판정이 바뀐 쿠폰 수도 함께 적는다 (예: `불확실 23 → 재검증 후 확정 15, 남은 불확실 8`)
 4. 사용 가능 확인된 쿠폰은 게임별 개수만

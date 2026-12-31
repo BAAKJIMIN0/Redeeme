@@ -60,6 +60,20 @@ export const getCouponIssueReportCounts = async (token: string) => {
   return response.data;
 };
 
+export const approveCouponExpiry = async (token: string, couponId: number, expiredAt: string) => {
+  const response = await axios.post(`${BASE_URL}/coupon-issue-reports/coupons/${couponId}/approve`, { expiredAt }, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return response.data;
+};
+
+export const rejectCouponExpiry = async (token: string, couponId: number) => {
+  const response = await axios.post(`${BASE_URL}/coupon-issue-reports/coupons/${couponId}/reject`, null, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return response.data;
+};
+
 export const deleteCouponIssueReport = async (token: string, id: number) => {
   const response = await axios.delete(`${BASE_URL}/coupon-issue-reports/${id}`, {
     headers: { Authorization: `Bearer ${token}` },

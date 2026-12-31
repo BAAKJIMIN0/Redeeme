@@ -1,5 +1,6 @@
 package com.redeeme.backend.domain.coupon;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import com.redeeme.backend.domain.common.ReportSource;
@@ -48,6 +49,18 @@ public class CouponIssueReport {
     @Column(columnDefinition = "varchar(10) not null default 'USER'")
     private ReportSource source = ReportSource.USER;
 
+    @Enumerated(EnumType.STRING)
+    @Column(columnDefinition = "varchar(10) not null default 'PENDING'")
+    private IssueReportStatus status = IssueReportStatus.PENDING;
+
+    // AI 만료 제안에만 있는 값. 관리자가 승인하면 쿠폰 만료일이 된다
+    private LocalDate proposedExpiredAt;
+
+    @Column(length = 500)
+    private String sourceUrl;
+
+    // 관리자가 승인·반려한 시각
+    private LocalDateTime processedAt;
 
     private LocalDateTime createdAt;
 

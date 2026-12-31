@@ -63,6 +63,23 @@
 
 관리자가 승인(`POST /api/admin/coupon-reports/{id}/accept`)하면 이 row의 데이터가 `coupons` 테이블로 변환되어 들어간다. 이때 새 `Coupon` row의 `created_at`은 report의 값을 복사하지 않고 승인 시점에 새로 찍힌다.
 
+## coupon_issue_reports
+엔티티(`CouponIssueReport`) 기준. 배포 후 `DESCRIBE`로 확인 필요.
+
+| Column | Type | Null | Key | Default | Extra |
+|---|---|---|---|---|---|
+| id | bigint | NO | PRI | | auto_increment |
+| reporter_id | bigint | YES | MUL | | FK → users.id, 비로그인 신고와 AI 제안은 NULL |
+| coupon_id | bigint | NO | MUL | | FK → coupons.id |
+| reason | varchar(255) | NO | | | |
+| detail | text | YES | | | |
+| source | varchar(10) | NO | | USER | `USER` / `AI` |
+| status | varchar(10) | NO | | PENDING | `PENDING` / `APPROVED` / `REJECTED` |
+| proposed_expired_at | date | YES | | | AI 만료 제안에만 있음 |
+| source_url | varchar(500) | YES | | | AI 만료 제안의 출처 |
+| processed_at | datetime(6) | YES | | | 승인·반려 시각 |
+| created_at | datetime(6) | YES | | | |
+
 ## inquiries
 | Column | Type | Null | Key | Default | Extra |
 |---|---|---|---|---|---|

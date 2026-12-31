@@ -1,7 +1,9 @@
 package com.redeeme.backend.domain.ai;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.redeeme.backend.domain.ai.dto.AiCouponCreateRequest;
@@ -12,6 +14,7 @@ import com.redeeme.backend.domain.coupon.Coupon;
 import com.redeeme.backend.domain.coupon.CouponIssueReport;
 import com.redeeme.backend.domain.coupon.CouponIssueReportRepository;
 import com.redeeme.backend.domain.coupon.CouponRepository;
+import com.redeeme.backend.domain.coupon.IssueReportStatus;
 import com.redeeme.backend.domain.game.Game;
 import com.redeeme.backend.domain.game.GameRepository;
 
@@ -20,7 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * AI 자동 수집 결과를 관리자 검토 없이 바로 반영한다.
+ * AI 자동 수집 결과를 처리한다. 새 쿠폰은 바로 등록하고, 만료는 관리자 승인 대기함에 제안만 넣는다.
  * 사용자 제보 흐름(CouponReportService, CouponIssueReportService)과는 분리되어 있다.
  */
 @Service
@@ -29,6 +32,7 @@ public class AiCouponService {
 
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
     private static final String EXPIRE_REASON = "쿠폰이 만료됐어요";
+    private static final int REJECT_COOLDOWN_DAYS = 14;
 
     private final CouponRepository couponRepository;
     private final CouponIssueReportRepository couponIssueReportRepository;
@@ -69,7 +73,7 @@ public class AiCouponService {
     }
 
     @Transactional
-    public AiResultResponse expireCoupon(Long couponId, AiCouponExpireRequest dto) {
+    public AiResultResponse proposeExpiry(Long couponId, AiCouponExpireRequest dto) {
         Coupon coupon = couponRepository.findById(couponId)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 쿠폰입니다: " + couponId));
 
@@ -83,22 +87,41 @@ public class AiCouponService {
             return new AiResultResponse("SKIPPED", couponId, "이미 만료 처리된 쿠폰입니다.");
         }
 
-        coupon.setExpiredAt(target);
+        if (couponIssueReportRepository.existsByCouponIdAndStatusAndProposedExpiredAtIsNotNull(
+                couponId, IssueReportStatus.PENDING)) {
+            return new AiResultResponse("SKIPPED", couponId, "이미 승인 대기 중인 쿠폰입니다.");
+        }
+        if (isRecentlyRejected(couponId, dto.getExpiredAt())) {
+            return new AiResultResponse("SKIPPED", couponId, "관리자가 최근에 사용 가능으로 확인한 쿠폰입니다.");
+        }
 
-        // 근거 기록: 관리자가 AI 판정을 되돌릴 때 참고할 수 있도록 문제 신고(source=AI)로 남긴다
-        CouponIssueReport log = new CouponIssueReport();
-        log.setCoupon(coupon);
-        log.setSource(ReportSource.AI);
-        log.setReason(EXPIRE_REASON);
-        log.setDetail(buildDetail(target, dto));
-        couponIssueReportRepository.save(log);
+        // 쿠폰은 바꾸지 않는다. 관리자가 승인해야 만료일이 반영된다(CouponIssueReportService.approveExpiry)
+        CouponIssueReport proposal = new CouponIssueReport();
+        proposal.setCoupon(coupon);
+        proposal.setSource(ReportSource.AI);
+        proposal.setReason(EXPIRE_REASON);
+        proposal.setDetail(dto.getEvidence() != null ? dto.getEvidence() : "근거 미기재");
+        proposal.setProposedExpiredAt(target);
+        proposal.setSourceUrl(dto.getSourceUrl());
+        couponIssueReportRepository.save(proposal);
 
-        return new AiResultResponse("EXPIRED", couponId, "만료일을 " + target + "(으)로 반영했습니다.");
+        return new AiResultResponse("PENDING", couponId, "만료일 " + target + " 제안을 승인 대기함에 넣었습니다.");
     }
 
-    private String buildDetail(LocalDate target, AiCouponExpireRequest dto) {
-        String evidence = dto.getEvidence() != null ? dto.getEvidence() : "근거 미기재";
-        String source = dto.getSourceUrl() != null ? dto.getSourceUrl() : "미기재";
-        return "[AI 자동 반영] 만료일 " + target + " / " + evidence + " / 출처: " + source;
+    @Transactional(readOnly = true)
+    public List<Long> getPendingExpiryCouponIds() {
+        return couponIssueReportRepository.findCouponIdsWithPendingProposal();
+    }
+
+    // 관리자가 반려한 쿠폰을 매일 다시 제안하지 않는다. 단, 반려한 날 이후의 종료일이 확인되면 새 근거로 본다
+    private boolean isRecentlyRejected(Long couponId, LocalDate confirmedExpiredAt) {
+        return couponIssueReportRepository
+                .findFirstByCouponIdAndStatusAndProposedExpiredAtIsNotNullOrderByProcessedAtDesc(
+                        couponId, IssueReportStatus.REJECTED)
+                .map(CouponIssueReport::getProcessedAt)
+                .filter(rejectedAt -> rejectedAt.isAfter(LocalDateTime.now().minusDays(REJECT_COOLDOWN_DAYS)))
+                .filter(rejectedAt -> confirmedExpiredAt == null
+                        || confirmedExpiredAt.isBefore(rejectedAt.toLocalDate()))
+                .isPresent();
     }
 }
