@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import styles from './AdminInquiryList.module.css';
 import { parseServerTime } from '@/utils/parseServerTime';
-import { useAuth } from '@/hooks/useAuth';
 import { getInquiries, deleteInquiry } from '@/api/admin';
 import Pagination from '@/components/Pagination/Pagination';
 
@@ -16,22 +15,20 @@ interface Inquiry {
 }
 
 function AdminInquiryList() {
-  const { token } = useAuth();
   const [inquiries, setInquiries] = useState<Inquiry[]>([]);
   const [refreshKey, setRefreshKey] = useState(0);
   const [openId, setOpenId] = useState<number | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
 
   useEffect(() => {
-    if (!token) return;
     let cancelled = false;
-    getInquiries(token).then((data) => {
+    getInquiries().then((data) => {
       if (!cancelled) setInquiries(data);
     }).catch((err) => {
       console.error('문의 목록 로드 실패:', err);
     });
     return () => { cancelled = true; };
-  }, [token, refreshKey]);
+  }, [refreshKey]);
 
   const refetch = () => setRefreshKey((k) => k + 1);
 
@@ -40,9 +37,8 @@ function AdminInquiryList() {
   const pagedInquiries = inquiries.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   const handleDelete = async (id: number) => {
-    if (!token) return;
     try {
-      await deleteInquiry(token, id);
+      await deleteInquiry(id);
       refetch();
     } catch (err) {
       console.error('문의 삭제 실패:', err);

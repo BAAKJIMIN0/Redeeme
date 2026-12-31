@@ -1,5 +1,6 @@
 import { createContext, useEffect, useState, type ReactNode } from 'react';
 import { postGoogleLogin, getMe } from '@/api/auth';
+import { clearToken, getSavedToken, saveToken } from '@/api/client';
 
 interface AuthUser {
   id: number;
@@ -10,7 +11,6 @@ interface AuthUser {
 
 interface AuthContextType {
   user: AuthUser | null;
-  token: string | null;
   loading: boolean;
   login: (credential: string) => Promise<void>;
   logout: () => void;
@@ -20,19 +20,16 @@ const AuthContext = createContext<AuthContextType | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const savedToken = localStorage.getItem('token');
-    if (savedToken) {
-      getMe(savedToken)
+    if (getSavedToken()) {
+      getMe()
         .then((userInfo) => {
-          setToken(savedToken);
           setUser(userInfo);
         })
         .catch(() => {
-          localStorage.removeItem('token');
+          clearToken();
         })
         .finally(() => setLoading(false));
     } else {
@@ -42,19 +39,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = async (credential: string) => {
     const response = await postGoogleLogin(credential);
-    localStorage.setItem('token', response.token);
-    setToken(response.token);
+    saveToken(response.token);
     setUser(response.user);
   };
 
   const logout = () => {
-    localStorage.removeItem('token');
-    setToken(null);
+    clearToken();
     setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, logout }}>
       {children}
     </AuthContext.Provider>
   );

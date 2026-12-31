@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import styles from './AdminCouponItem.module.css';
 import type { Game, RewardItem } from '@/types';
-import { useAuth } from '@/hooks/useAuth';
 import { createCoupon } from '@/api/admin';
 import GameIconPicker from './GameIconPicker';
 
@@ -12,8 +11,6 @@ interface Props {
 }
 
 function AdminCouponCreateRow({ games, onCreated, onCancel }: Props) {
-  const { token } = useAuth();
-
   const [gameId, setGameId] = useState<number>(games[0]?.id ?? 0);
   const [server, setServer] = useState(games[0]?.servers?.[0] ?? '');
   const [code, setCode] = useState('');
@@ -51,10 +48,10 @@ function AdminCouponCreateRow({ games, onCreated, onCancel }: Props) {
   };
 
   const handleSave = async () => {
-    if (!token || !gameId) return;
+    if (!gameId) return;
     try {
       const filteredRewards = rewards.filter((r) => r.item.trim() !== '');
-      await createCoupon(token, {
+      await createCoupon({
         gameId,
         korName: selectedGame?.korName ?? '',
         code,

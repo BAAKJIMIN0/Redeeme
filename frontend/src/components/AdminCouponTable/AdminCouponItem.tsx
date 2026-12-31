@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import styles from './AdminCouponItem.module.css';
 import type { Coupon, RewardItem, Game } from '@/types';
-import { useAuth } from '@/hooks/useAuth';
 import { updateCoupon, deleteCoupon } from '@/api/admin';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
 import ExpiryBadge from '@/components/ExpiryBadge/ExpiryBadge';
@@ -19,7 +18,6 @@ interface Props {
 }
 
 function AdminCouponItem({ coupon, games, servers, reportCount, onChanged }: Props) {
-  const { token } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
@@ -66,10 +64,9 @@ function AdminCouponItem({ coupon, games, servers, reportCount, onChanged }: Pro
   };
 
   const handleSave = async () => {
-    if (!token) return;
     try {
       const filteredRewards = rewards.filter((r) => r.item.trim() !== '');
-      await updateCoupon(token, coupon.id, {
+      await updateCoupon(coupon.id, {
         gameId,
         korName: selectedGame?.korName ?? coupon.korName,
         code,
@@ -100,10 +97,9 @@ function AdminCouponItem({ coupon, games, servers, reportCount, onChanged }: Pro
   };
 
   const handleDelete = async () => {
-    if (!token) return;
     if (!confirm('정말 이 쿠폰을 삭제하시겠습니까?')) return;
     try {
-      await deleteCoupon(token, coupon.id);
+      await deleteCoupon(coupon.id);
       onChanged();
     } catch (err) {
       console.error('쿠폰 삭제 실패:', err);

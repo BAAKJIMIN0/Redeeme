@@ -1,14 +1,11 @@
-import axios from 'axios';
 import { useState } from 'react';
-import { API_BASE_URL } from '@/api/config';
+import { createCouponReport } from '@/api/couponReports';
 import { useGames } from '@/hooks/useGames';
 import { GameIcon } from '@/components/GameIcon/GameIcon';
-import { useAuth } from '@/hooks/useAuth';
 import styles from './CouponReportForm.module.css';
 import type { RewardItem } from '@/types';
 
 function CouponReportForm() {
-  const { token } = useAuth();
   const { games, loading } = useGames();
 
   const [selectedGameId, setSelectedGameId] = useState('');
@@ -91,12 +88,8 @@ function CouponReportForm() {
       quickUrl
     };
 
-  try {
-      await axios.post(
-        `${API_BASE_URL}/api/coupon-reports`,
-        payload,
-        { headers: token ? { Authorization: `Bearer ${token}` } : undefined }
-      );
+    try {
+      await createCouponReport(payload);
 
       alert('쿠폰 제보가 완료되었습니다, 감사합니다!');
       setCode('');

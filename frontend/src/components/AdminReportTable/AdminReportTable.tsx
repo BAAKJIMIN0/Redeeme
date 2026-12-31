@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import styles from './AdminReportTable.module.css';
-import { useAuth } from '@/hooks/useAuth';
 import { getReports, acceptReport, deleteReport } from '@/api/admin';
 import { useGames } from '@/hooks/useGames';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
@@ -23,28 +22,25 @@ interface CouponReport {
 }
 
 function AdminReportTable() {
-  const { token } = useAuth();
   const { games } = useGames();
   const [reports, setReports] = useState<CouponReport[]>([]);
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
-    if (!token) return;
     let cancelled = false;
-    getReports(token).then((data) => {
+    getReports().then((data) => {
       if (!cancelled) setReports(data);
     }).catch((err) => {
       console.error('제보 목록 로드 실패:', err);
     });
     return () => { cancelled = true; };
-  }, [token, refreshKey]);
+  }, [refreshKey]);
 
   const refetch = () => setRefreshKey((k) => k + 1);
 
   const handleAccept = async (id: number) => {
-    if (!token) return;
     try {
-      await acceptReport(token, id);
+      await acceptReport(id);
       refetch();
     } catch (err) {
       console.error('제보 수락 실패:', err);
@@ -53,9 +49,8 @@ function AdminReportTable() {
   };
 
   const handleDelete = async (id: number) => {
-    if (!token) return;
     try {
-      await deleteReport(token, id);
+      await deleteReport(id);
       refetch();
     } catch (err) {
       console.error('제보 삭제 실패:', err);
@@ -64,7 +59,7 @@ function AdminReportTable() {
   };
 
   const formatDate = (dateStr?: string) => {
-    if (!dateStr) return '마감일 미입력';
+    if (!dateStr) return '무기한';
     return dateStr.split('T')[0];
   };
 

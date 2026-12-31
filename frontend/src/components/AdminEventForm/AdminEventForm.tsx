@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import styles from './AdminEventForm.module.css';
 import type { Game, GameEvent } from '@/types';
-import { useAuth } from '@/hooks/useAuth';
 import { createEvent, updateEvent } from '@/api/admin';
 import { GameIcon } from '@/components/GameIcon/GameIcon';
 
@@ -14,7 +13,6 @@ interface Props {
 }
 
 function AdminEventForm({ games, defaultDate, initial, onSaved, onCancel }: Props) {
-  const { token } = useAuth();
   const [gameId, setGameId] = useState<number>(initial?.gameId ?? games[0]?.id ?? 0);
   const [title, setTitle] = useState(initial?.title ?? '');
   const [description, setDescription] = useState(initial?.description ?? '');
@@ -36,7 +34,7 @@ function AdminEventForm({ games, defaultDate, initial, onSaved, onCancel }: Prop
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!token || !gameId) return;
+    if (!gameId) return;
     if (!title.trim()) {
       alert('행사명을 입력해주세요.');
       return;
@@ -58,9 +56,9 @@ function AdminEventForm({ games, defaultDate, initial, onSaved, onCancel }: Prop
         link: link || null,
       };
       if (initial) {
-        await updateEvent(token, initial.id, payload);
+        await updateEvent(initial.id, payload);
       } else {
-        await createEvent(token, payload);
+        await createEvent(payload);
       }
       onSaved();
     } catch (err) {

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import styles from './AdminEventReportTable.module.css';
-import { useAuth } from '@/hooks/useAuth';
 import { getEventReports, acceptEventReport, deleteEventReport } from '@/api/admin';
 import { useGames } from '@/hooks/useGames';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
@@ -9,28 +8,25 @@ import SourceBadge from '@/components/SourceBadge/SourceBadge';
 import type { GameEventReport } from '@/types';
 
 function AdminEventReportTable() {
-  const { token } = useAuth();
   const { games } = useGames();
   const [reports, setReports] = useState<GameEventReport[]>([]);
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
-    if (!token) return;
     let cancelled = false;
-    getEventReports(token).then((data) => {
+    getEventReports().then((data) => {
       if (!cancelled) setReports(data);
     }).catch((err) => {
       console.error('공방 일정 제보 목록 로드 실패:', err);
     });
     return () => { cancelled = true; };
-  }, [token, refreshKey]);
+  }, [refreshKey]);
 
   const refetch = () => setRefreshKey((k) => k + 1);
 
   const handleAccept = async (id: number) => {
-    if (!token) return;
     try {
-      await acceptEventReport(token, id);
+      await acceptEventReport(id);
       refetch();
     } catch (err) {
       console.error('제보 수락 실패:', err);
@@ -39,9 +35,8 @@ function AdminEventReportTable() {
   };
 
   const handleDelete = async (id: number) => {
-    if (!token) return;
     try {
-      await deleteEventReport(token, id);
+      await deleteEventReport(id);
       refetch();
     } catch (err) {
       console.error('제보 삭제 실패:', err);

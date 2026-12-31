@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import Modal from '@/components/Modal/Modal';
-import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/useToast';
 import { createCouponIssueReport } from '@/api/couponIssueReports';
 import { ISSUE_REASONS, ISSUE_REASON_LABELS } from '@/utils/issueReasons';
@@ -13,7 +12,6 @@ interface Props {
 }
 
 function CouponIssueReportModal({ couponId, onClose }: Props) {
-  const { token } = useAuth();
   const { showToast } = useToast();
   const [reason, setReason] = useState<CouponIssueReason>('EXPIRED');
   const [detail, setDetail] = useState('');
@@ -29,7 +27,7 @@ function CouponIssueReportModal({ couponId, onClose }: Props) {
 
     setSubmitting(true);
     try {
-      await createCouponIssueReport(token, { couponId, reason, detail: detail.trim() || undefined });
+      await createCouponIssueReport({ couponId, reason, detail: detail.trim() || undefined });
       showToast('신고가 접수되었습니다. 감사합니다!');
       onClose();
     } catch (error) {

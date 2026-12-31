@@ -1,5 +1,4 @@
-import axios from 'axios';
-import { API_BASE_URL } from '@/api/config';
+import { client } from '@/api/client';
 
 interface UserInfo {
   id: number;
@@ -14,13 +13,11 @@ interface LoginResponse {
 }
 
 export const postGoogleLogin = async (idToken: string): Promise<LoginResponse> => {
-  const response = await axios.post<LoginResponse>(`${API_BASE_URL}/api/auth/google`, { idToken });
+  const response = await client.post<LoginResponse>('/auth/google', { idToken });
   return response.data;
 };
 
-export const getMe = async (token: string): Promise<UserInfo> => {
-  const response = await axios.get<UserInfo>(`${API_BASE_URL}/api/auth/me`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+export const getMe = async (): Promise<UserInfo> => {
+  const response = await client.get<UserInfo>('/auth/me');
   return response.data;
 };

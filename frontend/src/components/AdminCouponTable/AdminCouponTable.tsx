@@ -4,7 +4,6 @@ import CouponTableShell from '@/components/CouponTableShell/CouponTableShell';
 import { useCoupons } from '@/hooks/useCoupons';
 import { useGames } from '@/hooks/useGames';
 import { usePagedCoupons } from '@/hooks/usePagedCoupons';
-import { useAuth } from '@/hooks/useAuth';
 import { getCouponIssueReportCounts } from '@/api/admin';
 import type { SortMode, StatusFilter } from '@/utils/couponFilters';
 import AdminCouponItem from './AdminCouponItem';
@@ -17,7 +16,6 @@ interface CouponTableProps {
 }
 
 function AdminCouponTable({ selectedGameIds, sortMode, statusFilter }: CouponTableProps) {
-  const { token } = useAuth();
   const { coupons, refetch } = useCoupons(selectedGameIds);
   const { games } = useGames();
   const [adding, setAdding] = useState(false);
@@ -30,11 +28,10 @@ function AdminCouponTable({ selectedGameIds, sortMode, statusFilter }: CouponTab
   });
 
   useEffect(() => {
-    if (!token) return;
-    getCouponIssueReportCounts(token)
+    getCouponIssueReportCounts()
       .then((data) => setReportCounts(data))
       .catch((err) => console.error('쿠폰 신고 수 로드 실패:', err));
-  }, [token, coupons]);
+  }, [coupons]);
 
   return (
     <CouponTableShell hasReportColumn hasActionColumn currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage}>

@@ -1,12 +1,10 @@
 import { useState } from 'react';
 import { useGames } from '@/hooks/useGames';
 import { GameIcon } from '@/components/GameIcon/GameIcon';
-import { useAuth } from '@/hooks/useAuth';
 import { reportEvent } from '@/api/events';
 import styles from './EventReportForm.module.css';
 
 function EventReportForm() {
-  const { token } = useAuth();
   const { games, loading } = useGames();
 
   const [selectedGameId, setSelectedGameId] = useState('');
@@ -72,7 +70,7 @@ function EventReportForm() {
     };
 
     try {
-      await reportEvent(token, payload);
+      await reportEvent(payload);
 
       alert('공방 일정 제보가 완료되었습니다, 감사합니다!');
       setTitle('');

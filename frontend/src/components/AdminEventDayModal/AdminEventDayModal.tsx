@@ -2,7 +2,6 @@ import { useState } from 'react';
 import Modal from '@/components/Modal/Modal';
 import AdminEventForm from '@/components/AdminEventForm/AdminEventForm';
 import type { Game, GameEvent } from '@/types';
-import { useAuth } from '@/hooks/useAuth';
 import { deleteEvent } from '@/api/admin';
 import { formatEventDateTitle, formatEventTime } from '@/utils/formatEventTime';
 import styles from './AdminEventDayModal.module.css';
@@ -16,14 +15,12 @@ interface Props {
 }
 
 function AdminEventDayModal({ date, events, games, onClose, onChanged }: Props) {
-  const { token } = useAuth();
   const [editingEvent, setEditingEvent] = useState<GameEvent | 'new' | null>(null);
 
   const handleDelete = async (id: number) => {
-    if (!token) return;
     if (!confirm('정말 이 일정을 삭제하시겠습니까?')) return;
     try {
-      await deleteEvent(token, id);
+      await deleteEvent(id);
       onChanged();
     } catch (err) {
       console.error('일정 삭제 실패:', err);

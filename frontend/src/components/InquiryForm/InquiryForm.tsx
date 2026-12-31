@@ -1,12 +1,9 @@
-import axios from 'axios';
 import { useState } from 'react';
-import { API_BASE_URL } from '@/api/config';
-import { useAuth } from '@/hooks/useAuth';
+import { createInquiry } from '@/api/inquiries';
 import { useToast } from '@/hooks/useToast';
 import styles from './InquiryForm.module.css';
 
 function InquiryForm() {
-  const { token } = useAuth();
   const { showToast } = useToast();
 
   const [title, setTitle] = useState('');
@@ -14,7 +11,6 @@ function InquiryForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!token) return;
 
     if (!title.trim()) {
       alert('제목을 입력해주세요.');
@@ -26,11 +22,7 @@ function InquiryForm() {
     }
 
     try {
-      await axios.post(
-        `${API_BASE_URL}/api/inquiries`,
-        { title, content },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
+      await createInquiry({ title, content });
 
       showToast('문의가 접수되었습니다. 감사합니다!');
       setTitle('');

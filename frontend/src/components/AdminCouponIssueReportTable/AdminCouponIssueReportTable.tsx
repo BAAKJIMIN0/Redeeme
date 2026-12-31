@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import styles from './AdminCouponIssueReportTable.module.css';
-import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/useToast';
 import {
   getCouponIssueReports,
@@ -17,7 +16,6 @@ import IssueReportCard from './IssueReportCard';
 const PAGE_SIZE = 20;
 
 function AdminCouponIssueReportTable() {
-  const { token } = useAuth();
   const { showToast } = useToast();
   const [searchParams] = useSearchParams();
   const couponIdParam = searchParams.get('couponId');
@@ -30,15 +28,14 @@ function AdminCouponIssueReportTable() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!token) return;
     let cancelled = false;
-    getCouponIssueReports(token, couponId).then((data) => {
+    getCouponIssueReports(couponId).then((data) => {
       if (!cancelled) setReports(data);
     }).catch((err) => {
       console.error('쿠폰 신고 목록 로드 실패:', err);
     });
     return () => { cancelled = true; };
-  }, [token, couponId, refreshKey]);
+  }, [couponId, refreshKey]);
 
   const [prevCouponId, setPrevCouponId] = useState(couponId);
   if (couponId !== prevCouponId) {
@@ -90,34 +87,29 @@ function AdminCouponIssueReportTable() {
   };
 
   const handleApprove = (id: number, expiredAt: string) => {
-    if (!token) return;
-    run([() => approveCouponExpiry(token, id, expiredAt)], '처리되었습니다');
+    run([() => approveCouponExpiry(id, expiredAt)], '처리되었습니다');
   };
 
   const handleReject = (id: number) => {
-    if (!token) return;
-    run([() => rejectCouponExpiry(token, id)], '사용 가능한 쿠폰으로 처리했습니다');
+    run([() => rejectCouponExpiry(id)], '사용 가능한 쿠폰으로 처리했습니다');
   };
 
   const handleDelete = (id: number) => {
-    if (!token) return;
-    run([() => deleteCouponIssueReport(token, id)], '신고를 삭제했습니다');
+    run([() => deleteCouponIssueReport(id)], '신고를 삭제했습니다');
   };
 
   const handleApproveSelected = () => {
-    if (!token) return;
     if (!confirm(`선택한 쿠폰 ${selected.length}개를 AI가 제안한 만료일로 처리할까요?`)) return;
     run(
-      selected.map((g) => () => approveCouponExpiry(token, g.couponId, g.proposal!.proposedExpiredAt!)),
+      selected.map((g) => () => approveCouponExpiry(g.couponId, g.proposal!.proposedExpiredAt!)),
       `${selected.length}건을 만료 처리했습니다`,
     );
   };
 
   const handleConfirmExpired = () => {
-    if (!token) return;
     if (!confirm(`이미 만료된 쿠폰 ${expired.length}개의 만료 신고를 모두 확인 완료할까요?`)) return;
     run(
-      expired.map((g) => () => approveCouponExpiry(token, g.couponId, g.reports[0].couponExpiredAt!)),
+      expired.map((g) => () => approveCouponExpiry(g.couponId, g.reports[0].couponExpiredAt!)),
       `${expired.length}건을 확인 완료했습니다`,
     );
   };
