@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { createCouponReport } from '@/api/couponReports';
 import { useGames } from '@/hooks/useGames';
+import { useRewards } from '@/hooks/useRewards';
 import { GameIcon } from '@/components/GameIcon/GameIcon';
 import styles from './CouponReportForm.module.css';
-import type { RewardItem } from '@/types';
 
 function CouponReportForm() {
   const { games, loading } = useGames();
@@ -17,9 +17,9 @@ function CouponReportForm() {
 
   const [code, setCode] = useState('');
   const [description, setDescription] = useState('');
-  const [rewards, setRewards] = useState<RewardItem[]>([{ item: '', amount: 0 }]);
   const [expiredAt, setExpiredAt] = useState('');
   const [quickUrl, setQuickUrl] = useState('');
+  const { rewards, filledRewards, changeReward, addReward, removeReward, resetRewards } = useRewards();
 
   const handleGameSelect = (value: string) => {
     setSelectedGameId(value);
@@ -44,26 +44,6 @@ function CouponReportForm() {
     }
   };
 
-  const addRewardField = () => {
-    setRewards([...rewards, { item: '', amount: 0 }]);
-  };
-
-  const removeRewardField = (index: number) => {
-    if (rewards.length > 1) {
-      setRewards(rewards.filter((_, i) => i !== index));
-    }
-  };
-
-  const handleRewardChange = (index: number, field: keyof RewardItem, value: string) => {
-    const newRewards = [...rewards];
-    if (field === 'amount') {
-      newRewards[index] = { ...newRewards[index], amount: Number(value) };
-    } else {
-      newRewards[index] = { ...newRewards[index], [field]: value };
-    }
-    setRewards(newRewards);
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -75,15 +55,13 @@ function CouponReportForm() {
       return;
     }
 
-    const filteredRewards = rewards.filter(r => r.item.trim() !== '');
-
     const payload = {
       gameId: isCustom ? 0 : Number(selectedGameId),
       korName: finalGameName,
       server: selectedServer,
       code,
       description,
-      rewards: filteredRewards,
+      rewards: filledRewards,
       expiredAt: expiredAt || null,
       quickUrl
     };
@@ -93,7 +71,7 @@ function CouponReportForm() {
 
       alert('쿠폰 제보가 완료되었습니다, 감사합니다!');
       setCode('');
-      setRewards([{ item: '', amount: 0 }]);
+      resetRewards();
       setQuickUrl('');
     } catch (error) {
       console.error('쿠폰 등록 실패:', error);
@@ -211,28 +189,28 @@ function CouponReportForm() {
               className={styles.input}
               type="text"
               value={reward.item}
-              onChange={(e) => handleRewardChange(index, 'item', e.target.value)}
+              onChange={(e) => changeReward(index, { item: e.target.value })}
               placeholder="아이템(선택)"
             />
             <input
               className={`${styles.input} ${styles.amountInput}`}
               type="text"
               value={reward.amount}
-              onChange={(e) => handleRewardChange(index, 'amount', e.target.value)}
+              onChange={(e) => changeReward(index, { amount: Number(e.target.value) })}
               placeholder="수량"
             />
             {rewards.length > 1 && (
               <button
                 type="button"
                 className={styles.removeBtn}
-                onClick={() => removeRewardField(index)}
+                onClick={() => removeReward(index)}
               >
                 ✕
               </button>
             )}
           </div>
         ))}
-        <button type="button" className={styles.addBtn} onClick={addRewardField}>
+        <button type="button" className={styles.addBtn} onClick={addReward}>
           + 보상 추가
         </button>
       </div>

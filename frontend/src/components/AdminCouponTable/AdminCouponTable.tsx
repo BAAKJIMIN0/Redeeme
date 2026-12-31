@@ -46,19 +46,15 @@ function AdminCouponTable({ selectedGameIds, sortMode, statusFilter }: CouponTab
           <td colSpan={8} className={styles.addRow} onClick={() => setAdding(true)}>+</td>
         </tr>
       )}
-      {pagedCoupons.map((coupon) => {
-        const game = games.find((g) => g.id === coupon.gameId);
-        return (
-          <AdminCouponItem
-            key={coupon.id}
-            coupon={coupon}
-            games={games}
-            servers={game?.servers ?? []}
-            reportCount={reportCounts[coupon.id] ?? 0}
-            onChanged={refetch}
-          />
-        );
-      })}
+      {pagedCoupons.map((coupon) => (
+        <AdminCouponItem
+          key={coupon.id}
+          coupon={coupon}
+          games={games}
+          reportCount={reportCounts[coupon.id] ?? 0}
+          onChanged={refetch}
+        />
+      ))}
     </CouponTableShell>
   );
 }
