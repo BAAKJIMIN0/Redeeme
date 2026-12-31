@@ -1,4 +1,5 @@
 import styles from './ExpiryBadge.module.css'
+import { daysUntilExpiry } from '@/utils/couponExpiry';
 
 interface ExpiryBadgeProps {
   expiredAt?: string;
@@ -7,14 +8,9 @@ interface ExpiryBadgeProps {
 type BadgeTone = 'blue' | 'green' | 'amber' | 'red';
 
 function getBadgeInfo(expiredAt?: string): { label: string; tone: BadgeTone } {
-  if (!expiredAt) return { label: '무기한', tone: 'blue' };
+  const diffDays = daysUntilExpiry(expiredAt);
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const exp = new Date(expiredAt);
-  exp.setHours(0, 0, 0, 0);
-  const diffDays = Math.round((exp.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-
+  if (diffDays === null) return { label: '무기한', tone: 'blue' };
   if (diffDays < 0) return { label: '만료', tone: 'red' };
   if (diffDays === 0) return { label: 'D-DAY', tone: 'red' };
   if (diffDays < 7) return { label: `D-${diffDays}`, tone: 'amber' };

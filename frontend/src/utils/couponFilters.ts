@@ -1,14 +1,8 @@
 import type { Coupon } from '@/types';
-import { kstDate } from '@/utils/kstDate';
+import { isExpired } from '@/utils/couponExpiry';
 
 export type SortMode = 'latest' | 'expiry';
 export type StatusFilter = 'all' | 'available' | 'expired';
-
-// 마감일 당일은 한국 시간으로 자정까지 사용 가능하다
-export const isExpired = (expiredAt?: string) => {
-  if (!expiredAt) return false;
-  return expiredAt.slice(0, 10) < kstDate();
-};
 
 export function filterCouponsByStatus(coupons: Coupon[], status: StatusFilter): Coupon[] {
   if (status === 'all') return coupons;
