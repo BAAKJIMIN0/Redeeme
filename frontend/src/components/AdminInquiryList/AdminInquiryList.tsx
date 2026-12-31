@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import styles from './AdminInquiryList.module.css';
+import { parseServerTime } from '@/utils/parseServerTime';
 import { useAuth } from '@/hooks/useAuth';
 import { getInquiries, deleteInquiry } from '@/api/admin';
 import Pagination from '@/components/Pagination/Pagination';
@@ -54,7 +55,7 @@ function AdminInquiryList() {
   };
 
   const formatDate = (dateStr: string) => {
-    return dateStr.split('T')[0];
+    return parseServerTime(dateStr).toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
   };
 
   return (

@@ -1,7 +1,9 @@
+import { parseServerTime } from '@/utils/parseServerTime';
+
 export const formatRelativeTime = (dateStr?: string): string => {
   if (!dateStr) return '-';
 
-  const date = new Date(dateStr);
+  const date = parseServerTime(dateStr);
   const diffMs = Date.now() - date.getTime();
   const diffMinutes = Math.floor(diffMs / (60 * 1000));
 
