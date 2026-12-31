@@ -75,7 +75,7 @@ public class CouponReportService {
         coupon.setDescription(report.getDescription());
         coupon.setServer(report.getServer());
         coupon.setRewards(report.getRewards());
-        coupon.setExpiredAt(report.getExpiredAt());
+        coupon.setExpiredAt(report.getKnownExpiredAt());
         coupon.setQuickUrl(report.getQuickUrl());
         coupon.setActive(true);
 

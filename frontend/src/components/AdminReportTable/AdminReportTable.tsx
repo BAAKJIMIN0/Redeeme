@@ -64,7 +64,7 @@ function AdminReportTable() {
   };
 
   const formatDate = (dateStr?: string) => {
-    if (!dateStr) return '-';
+    if (!dateStr) return '마감일 미입력';
     return dateStr.split('T')[0];
   };
 

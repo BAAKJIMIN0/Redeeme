@@ -35,7 +35,7 @@ public class CouponReportResponse {
         this.server = report.getServer();
         this.code = report.getCode();
         this.description = report.getDescription();
-        this.expiredAt = report.getExpiredAt();
+        this.expiredAt = report.getKnownExpiredAt();
         this.quickUrl = report.getQuickUrl();
         this.source = report.getSource() != null ? report.getSource() : ReportSource.USER;
         this.createdAt = report.getCreatedAt();

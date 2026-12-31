@@ -87,7 +87,7 @@ function CouponReportForm() {
       code,
       description,
       rewards: filteredRewards,
-      expiredAt: expiredAt ? new Date(expiredAt).toISOString() : new Date("9999-12-31").toISOString(),
+      expiredAt: expiredAt || null,
       quickUrl
     };
 

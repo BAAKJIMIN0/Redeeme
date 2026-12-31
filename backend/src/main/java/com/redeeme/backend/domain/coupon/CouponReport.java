@@ -62,6 +62,11 @@ public class CouponReport {
 
     private LocalDateTime createdAt;
 
+    // 예전 제보 폼은 마감일이 비어 있으면 9999-12-31을 저장했다. 이 값은 마감일 없음(null)으로 본다
+    public LocalDate getKnownExpiredAt() {
+        return expiredAt != null && expiredAt.getYear() == 9999 ? null : expiredAt;
+    }
+
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();
