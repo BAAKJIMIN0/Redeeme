@@ -11,6 +11,7 @@ import com.redeeme.backend.domain.ai.dto.AiCouponExpireRequest;
 import com.redeeme.backend.domain.ai.dto.AiResultResponse;
 import com.redeeme.backend.domain.common.ReportSource;
 import com.redeeme.backend.domain.coupon.Coupon;
+import com.redeeme.backend.domain.coupon.CouponIssueReason;
 import com.redeeme.backend.domain.coupon.CouponIssueReport;
 import com.redeeme.backend.domain.coupon.CouponIssueReportRepository;
 import com.redeeme.backend.domain.coupon.CouponRepository;
@@ -31,7 +32,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class AiCouponService {
 
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
-    private static final String EXPIRE_REASON = "쿠폰이 만료됐어요";
     private static final int REJECT_COOLDOWN_DAYS = 14;
 
     private final CouponRepository couponRepository;
@@ -99,7 +99,7 @@ public class AiCouponService {
         CouponIssueReport proposal = new CouponIssueReport();
         proposal.setCoupon(coupon);
         proposal.setSource(ReportSource.AI);
-        proposal.setReason(EXPIRE_REASON);
+        proposal.setReason(CouponIssueReason.EXPIRED);
         proposal.setDetail(dto.getEvidence() != null ? dto.getEvidence() : "근거 미기재");
         proposal.setProposedExpiredAt(target);
         proposal.setSourceUrl(dto.getSourceUrl());

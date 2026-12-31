@@ -2,7 +2,8 @@ import { useState } from 'react';
 import styles from './AdminCouponIssueReportTable.module.css';
 import SourceBadge from '@/components/SourceBadge/SourceBadge';
 import { formatRelativeTime } from '@/utils/formatRelativeTime';
-import { isExpiryReport, type IssueReportGroup } from '@/utils/groupIssueReports';
+import type { IssueReportGroup } from '@/utils/groupIssueReports';
+import { ISSUE_REASON_LABELS } from '@/utils/issueReasons';
 import { kstDate } from '@/utils/kstDate';
 
 interface Props {
@@ -48,7 +49,7 @@ function IssueReportCard({ group, selected, busy, onSelect, onApprove, onReject,
             <div className={styles.reportBody}>
               <div>
                 <SourceBadge source={report.source} />
-                {report.reason}
+                {ISSUE_REASON_LABELS[report.reason]}
                 <span className={styles.meta}> · {formatRelativeTime(report.createdAt)}</span>
               </div>
               {report.detail && <div className={styles.detail}>{report.detail}</div>}
@@ -62,7 +63,7 @@ function IssueReportCard({ group, selected, busy, onSelect, onApprove, onReject,
                 )
               )}
             </div>
-            {!isExpiryReport(report) && (
+            {!report.expiryRelated && (
               <button type="button" className={styles.deleteBtn} disabled={busy} onClick={() => onDelete(report.id)}>
                 삭제
               </button>

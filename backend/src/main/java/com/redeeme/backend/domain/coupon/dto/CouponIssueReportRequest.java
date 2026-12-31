@@ -1,5 +1,7 @@
 package com.redeeme.backend.domain.coupon.dto;
 
+import com.redeeme.backend.domain.coupon.CouponIssueReason;
+
 import lombok.Getter;
 import lombok.Setter;
 
@@ -7,6 +9,6 @@ import lombok.Setter;
 @Setter
 public class CouponIssueReportRequest {
     private Long couponId;
-    private String reason;
+    private CouponIssueReason reason;
     private String detail;
 }

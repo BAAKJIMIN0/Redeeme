@@ -3,14 +3,9 @@ import Modal from '@/components/Modal/Modal';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/useToast';
 import { createCouponIssueReport } from '@/api/couponIssueReports';
+import { ISSUE_REASONS, ISSUE_REASON_LABELS } from '@/utils/issueReasons';
+import type { CouponIssueReason } from '@/types';
 import styles from './CouponIssueReportModal.module.css';
-
-const REASONS = [
-  '쿠폰이 만료됐어요',
-  '코드가 작동하지 않아요',
-  '보상이 잘못 작성됐어요',
-  '기타',
-];
 
 interface Props {
   couponId: number;
@@ -20,14 +15,14 @@ interface Props {
 function CouponIssueReportModal({ couponId, onClose }: Props) {
   const { token } = useAuth();
   const { showToast } = useToast();
-  const [reason, setReason] = useState(REASONS[0]);
+  const [reason, setReason] = useState<CouponIssueReason>('EXPIRED');
   const [detail, setDetail] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (reason === '기타' && !detail.trim()) {
+    if (reason === 'OTHER' && !detail.trim()) {
       alert('기타 사유는 상세 내용을 입력해주세요.');
       return;
     }
@@ -50,7 +45,7 @@ function CouponIssueReportModal({ couponId, onClose }: Props) {
       <form className={styles.form} onSubmit={handleSubmit}>
         <div className={styles.field}>
           <label className={styles.label}>신고 사유</label>
-          {REASONS.map((r) => (
+          {ISSUE_REASONS.map((r) => (
             <label key={r} className={styles.radioRow}>
               <input
                 type="radio"
@@ -59,14 +54,14 @@ function CouponIssueReportModal({ couponId, onClose }: Props) {
                 checked={reason === r}
                 onChange={() => setReason(r)}
               />
-              {r}
+              {ISSUE_REASON_LABELS[r]}
             </label>
           ))}
         </div>
 
         <div className={`${styles.field} ${styles.growField}`}>
           <label className={styles.label}>
-            상세 내용{reason === '기타' ? '' : '(선택)'}
+            상세 내용{reason === 'OTHER' ? '' : '(선택)'}
           </label>
           <textarea
             className={styles.textarea}

@@ -6,7 +6,6 @@ import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import com.redeeme.backend.domain.common.ReportSource;
 import com.redeeme.backend.domain.coupon.dto.CouponIssueReportRequest;
@@ -23,9 +22,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class CouponIssueReportService {
 
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
-    // 만료 승인·반려로 함께 처리되는 사유(CouponIssueReportModal의 REASONS와 같은 문구).
-    // 보상 오류·기타 신고는 만료와 무관하므로 남겨두고 관리자가 따로 처리한다
-    private static final Set<String> EXPIRY_REASONS = Set.of("쿠폰이 만료됐어요", "코드가 작동하지 않아요");
 
     private final CouponIssueReportRepository couponIssueReportRepository;
     private final CouponRepository couponRepository;
@@ -33,6 +29,9 @@ public class CouponIssueReportService {
 
     @Transactional
     public void createReport(Long reporterId, CouponIssueReportRequest dto) {
+        if (dto.getReason() == null) {
+            throw new IllegalArgumentException("신고 사유가 비어 있습니다.");
+        }
         // 비로그인 제보 허용: reporterId가 없으면 reporter 없이 저장
         User reporter = reporterId == null ? null : userRepository.findById(reporterId)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 유저입니다: " + reporterId));
@@ -87,11 +86,12 @@ public class CouponIssueReportService {
         processPending(couponId, IssueReportStatus.REJECTED);
     }
 
+    // 보상 오류·기타 신고는 만료와 무관하므로 남겨두고 관리자가 따로 처리한다
     private void processPending(Long couponId, IssueReportStatus status) {
         List<CouponIssueReport> reports = couponIssueReportRepository
                 .findByCouponIdAndStatusOrderByCreatedAtDesc(couponId, IssueReportStatus.PENDING)
                 .stream()
-                .filter(report -> EXPIRY_REASONS.contains(report.getReason()))
+                .filter(report -> report.getReason().isExpiryRelated())
                 .toList();
         if (reports.isEmpty()) {
             throw new IllegalArgumentException("처리할 만료 신고가 없습니다: " + couponId);

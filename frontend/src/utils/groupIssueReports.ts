@@ -1,8 +1,5 @@
 import type { CouponIssueReport } from '@/types';
-import { kstDate } from '@/utils/kstDate';
-
-// 만료 승인·반려로 처리되는 사유. 백엔드 CouponIssueReportService.EXPIRY_REASONS와 같아야 한다
-const EXPIRY_REASONS = ['쿠폰이 만료됐어요', '코드가 작동하지 않아요'];
+import { isExpired } from '@/utils/couponExpiry';
 
 export interface IssueReportGroup {
   couponId: number;
@@ -11,8 +8,6 @@ export interface IssueReportGroup {
   hasExpiryReport: boolean;
   alreadyExpired: boolean;
 }
-
-export const isExpiryReport = (report: CouponIssueReport) => EXPIRY_REASONS.includes(report.reason);
 
 const sourceRank = (report: CouponIssueReport) => (report.source === 'AI' ? 0 : 1);
 
@@ -24,13 +19,12 @@ export const groupIssueReports = (reports: CouponIssueReport[]): IssueReportGrou
     byCoupon.set(report.couponId, [...(byCoupon.get(report.couponId) ?? []), report]);
   }
 
-  const today = kstDate();
   const groups = [...byCoupon].map(([couponId, list]) => ({
     couponId,
     reports: [...list].sort((a, b) => sourceRank(a) - sourceRank(b)),
     proposal: list.find((r) => r.proposedExpiredAt),
-    hasExpiryReport: list.some(isExpiryReport),
-    alreadyExpired: Boolean(list[0].couponExpiredAt && list[0].couponExpiredAt < today),
+    hasExpiryReport: list.some((r) => r.expiryRelated),
+    alreadyExpired: isExpired(list[0].couponExpiredAt),
   }));
 
   const rank = (g: IssueReportGroup) => (g.alreadyExpired ? 2 : g.proposal ? 0 : 1);

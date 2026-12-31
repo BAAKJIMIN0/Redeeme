@@ -7,6 +7,7 @@ import com.redeeme.backend.domain.common.ReportSource;
 import com.redeeme.backend.domain.user.User;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Entity;
@@ -40,8 +41,9 @@ public class CouponIssueReport {
     @JoinColumn(name = "coupon_id", nullable = false)
     private Coupon coupon;
 
+    @Convert(converter = CouponIssueReasonConverter.class)
     @Column(nullable = false)
-    private String reason;
+    private CouponIssueReason reason;
 
     @Column(columnDefinition = "TEXT")
     private String detail;

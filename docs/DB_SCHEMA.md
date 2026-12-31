@@ -71,7 +71,7 @@
 | id | bigint | NO | PRI | | auto_increment |
 | reporter_id | bigint | YES | MUL | | FK → users.id, 비로그인 신고와 AI 제안은 NULL |
 | coupon_id | bigint | NO | MUL | | FK → coupons.id |
-| reason | varchar(255) | NO | | | |
+| reason | varchar(255) | NO | | | `EXPIRED` / `NOT_WORKING` / `WRONG_REWARD` / `OTHER`. 2026-12-31 이전 신고는 한글 문구일 수 있음 |
 | detail | text | YES | | | |
 | source | varchar(10) | NO | | USER | `USER` / `AI` |
 | status | varchar(10) | NO | | PENDING | `PENDING` / `APPROVED` / `REJECTED` |
