@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '@/hooks/useAuth';
@@ -6,9 +7,18 @@ import styles from './Header.module.css'
 function Header() {
   const { user, loading, login, logout } = useAuth();
 
-  const handleGoogleSuccess = (credentialResponse: { credential?: string }) => {
-    if (credentialResponse.credential) {
-      login(credentialResponse.credential);
+  const [loggingIn, setLoggingIn] = useState(false);
+
+  const handleGoogleSuccess = async (credentialResponse: { credential?: string }) => {
+    if (!credentialResponse.credential) return;
+    setLoggingIn(true);
+    try {
+      await login(credentialResponse.credential);
+    } catch (error) {
+      console.error('로그인 실패:', error);
+      alert('로그인에 실패했습니다. 잠시 후 다시 시도해주세요.');
+    } finally {
+      setLoggingIn(false);
     }
   };
 
@@ -27,6 +37,8 @@ function Header() {
               로그아웃
             </button>
           </>
+        ) : loggingIn ? (
+          <span className={styles.userName}>로그인 중...</span>
         ) : (
           <GoogleLogin
             onSuccess={handleGoogleSuccess}

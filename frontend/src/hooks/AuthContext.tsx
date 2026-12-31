@@ -1,6 +1,6 @@
 import { createContext, useEffect, useState, type ReactNode } from 'react';
 import { postGoogleLogin, getMe } from '@/api/auth';
-import { clearToken, getSavedToken, saveToken } from '@/api/client';
+import { clearToken, getSavedToken, isAuthError, saveToken } from '@/api/client';
 
 interface AuthUser {
   id: number;
@@ -28,8 +28,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .then((userInfo) => {
           setUser(userInfo);
         })
-        .catch(() => {
-          clearToken();
+        .catch((error) => {
+          // 서버가 토큰을 거절했을 때만 지운다. 배포 중 502나 네트워크 오류로 로그아웃되지 않게 한다
+          if (isAuthError(error)) clearToken();
         })
         .finally(() => setLoading(false));
     } else {
