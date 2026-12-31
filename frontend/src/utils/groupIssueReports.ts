@@ -14,7 +14,10 @@ export interface IssueReportGroup {
 
 export const isExpiryReport = (report: CouponIssueReport) => EXPIRY_REASONS.includes(report.reason);
 
-// 같은 쿠폰의 신고를 묶는다. 승인할 AI 제안이 있는 쿠폰이 먼저, 이미 만료된 쿠폰이 마지막에 온다
+const sourceRank = (report: CouponIssueReport) => (report.source === 'AI' ? 0 : 1);
+
+// 같은 쿠폰의 신고를 묶는다. 카드 안에서는 AI 제보가 먼저, 유저 제보가 다음이고 각각 최신순이다.
+// 승인할 AI 제안이 있는 쿠폰이 먼저, 이미 만료된 쿠폰이 마지막에 온다
 export const groupIssueReports = (reports: CouponIssueReport[]): IssueReportGroup[] => {
   const byCoupon = new Map<number, CouponIssueReport[]>();
   for (const report of reports) {
@@ -24,7 +27,7 @@ export const groupIssueReports = (reports: CouponIssueReport[]): IssueReportGrou
   const today = kstDate();
   const groups = [...byCoupon].map(([couponId, list]) => ({
     couponId,
-    reports: list,
+    reports: [...list].sort((a, b) => sourceRank(a) - sourceRank(b)),
     proposal: list.find((r) => r.proposedExpiredAt),
     hasExpiryReport: list.some(isExpiryReport),
     alreadyExpired: Boolean(list[0].couponExpiredAt && list[0].couponExpiredAt < today),
