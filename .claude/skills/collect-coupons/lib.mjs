@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -15,8 +15,6 @@ export const loadHistory = () => {
   if (!existsSync(HISTORY_PATH)) return { couponReports: [], issueReports: [] };
   return JSON.parse(readFileSync(HISTORY_PATH, 'utf8'));
 };
-
-export const saveHistory = (h) => writeFileSync(HISTORY_PATH, JSON.stringify(h, null, 2) + '\n');
 
 export const getCoupons = async () => {
   const res = await fetch(`${API}/coupons`);
